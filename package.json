@@ -12,6 +12,11 @@
     "test": "npm test -w apps/api",
     "store:check": "node store/check-listing-limits.mjs",
     "store:check-fill": "node store/check-fill.mjs",
-    "seed:review": "npm run seed:review -w apps/api --"
+    "seed:review": "npm run seed:review -w apps/api --",
+    "typecheck": "npm run typecheck -w apps/api && npm run typecheck -w apps/mobile",
+    "lint": "npm run lint -w apps/mobile",
+    "build": "npm run build -w apps/api",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "docs:generate": "npm run docs:generate -w apps/api"
   }
 }

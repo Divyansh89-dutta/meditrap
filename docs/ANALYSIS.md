@@ -1,3 +1,5 @@
+> **Describes v1 (the old Express/Expo-JS app).** For the rebuild see [ARCHITECTURE.md](ARCHITECTURE.md).
+
 # ANALYSIS — Meditrap / MedTrap (old app)
 
 Source (read-only, untouched): `/Volumes/Untitled/medi/monster` (backend), `/Volumes/Untitled/medi/Nebula` (mobile app).

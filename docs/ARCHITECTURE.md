@@ -1,0 +1,129 @@
+# Architecture
+
+Meditrap v2: B2B pharma supply marketplace (India). npm-workspaces monorepo: `apps/api` (Express 5 + TypeScript + Mongoose) and `apps/mobile` (Expo SDK 54 + expo-router). Per-endpoint detail: [API.md](API.md) (generated) and `/api/docs` (Swagger). Billing detail: [BILLING.md](BILLING.md). Old-app findings (v1): [ANALYSIS.md](ANALYSIS.md).
+
+## System overview
+
+```mermaid
+flowchart LR
+  subgraph Phone["Expo app (iOS / Android)"]
+    UI[expo-router screens] --> Q[TanStack Query + Zustand]
+    Q --> AX[axios + single-flight refresh]
+    UI --> RC[RevenueCat SDK]
+  end
+  AX -- "HTTPS /api" --> API
+  subgraph API["Express 5 API (Render)"]
+    MW[helmet, hpp, cors, rate limit, noSqlGuard] --> R[routes]
+    R --> A[authenticate] --> G[requireActiveAccount] --> C[controllers] --> S[services] --> M[(Mongoose models)]
+  end
+  M --> DB[(MongoDB Atlas)]
+  S --> CL[Cloudinary: private assets, 5-min signed URLs]
+  S --> SMTP[SMTP: reset + approval mail]
+  RC --> Stores[App Store / Play Billing]
+  Stores --> RCB[RevenueCat]
+  RCB -- "webhook (bearer secret)" --> API
+  API -- "/billing/sync (server-side check)" --> RCB
+  RZ[Razorpay] -- "webhook (HMAC, raw body)" --> API
+```
+
+Layers (API): `routes` (wiring only) → `controllers` (HTTP in/out) → `services` (rules, transactions) → `models`. `validators` (zod) run in `validate` middleware; OpenAPI/Postman/`API.md` are generated from one catalog (`src/docs/catalog.ts`), and a test fails if a mounted route is missing from it.
+
+## Middleware order (matters)
+
+1. `helmet`, `cors`, `hpp`, request logger.
+2. **Razorpay webhook router, before `express.json`**: needs the raw body for HMAC.
+3. `express.json` (small limit), `noSqlGuard`, global rate limiter.
+4. RevenueCat webhook router (JSON; bearer-secret check).
+5. `/auth/*` public (stricter limiter). `/user`, `/billing/sync`, `/payment/*`: `authenticate` only, so an expired account can still pay.
+6. Everything else: `authenticate` **then** `requireActiveAccount`. (v1 ran them in the opposite order, so the paywall never applied.)
+
+## Roles and access
+
+Four collections back five roles: `User` (medical_owner, admin), `Stockist`, `Purchaser`, `Staff`. Access is enforced per route by `authorize(...)`; the summary below is by area (exact per-route roles are in [API.md](API.md)).
+
+| Area | medical_owner | stockist | purchaser | staff | admin |
+|---|---|---|---|---|---|
+| Sign up / log in / refresh | ✔ | ✔ | ✔ | ✔ | login |
+| Demands (create, list own, chat) | create + own | inbox, accept, dispatch, chat | – | – | read all |
+| Urgent requests | create + chat | – | accept + chat | – | read |
+| Medicines / companies (read) | ✔ | ✔ | ✔ | ✔ | ✔ + write |
+| Stockist directory | ✔ | self | ✔ | – | approve / decline |
+| Staff management | approve own | approve own | – | – | all |
+| Purchasing card | approve requests | – | request | – | – |
+| Ads / announcements | read | read (+ stats) | read | read | manage |
+| Payments / billing | ✔ | – (free) | ✔ | – | verify |
+| Admin console | – | – | – | – | ✔ |
+
+Subscription gate (`requireActiveAccount`): applies to medical_owner and purchaser (90-day trial, then paid); stockists and staff need approval, not payment. Admin-pending accounts get `403` with a `code` the app turns into a status screen.
+
+## Auth
+
+Access JWT (15 min) + opaque-ish refresh JWT (7 d), single-use rotation; only SHA-256 hashes are stored in `RefreshToken`. Replaying an already-used refresh token revokes every session of that account. Logout revokes. Tokens live in SecureStore on device. The mobile client refreshes once on `401` (single flight) and signs out if that fails.
+
+## Payment state machine
+
+One `Payment` document per order. Transitions are enforced by `canTransition` and applied as **conditional updates** (`findOneAndUpdate` with `status: {$in: allowed-from}`), so double delivery (client verify + webhook, or webhook retries) grants access exactly once.
+
+```mermaid
+stateDiagram-v2
+  [*] --> created: create-order (server picks amount)
+  created --> authorized
+  created --> captured: verify / webhook
+  created --> failed
+  authorized --> captured
+  authorized --> failed
+  failed --> captured: retry on same order
+  captured --> refunded: full refund ends access
+  refunded --> [*]
+```
+
+- Amount and plan come from the server plan table (`subscriptionPlans.ts`), never from the client. `verify` checks the HMAC **and** that the order belongs to the caller.
+- On `captured`: renewal stacks on remaining time; an account never admin-verified goes to `pending_admin_verification`, a verified one stays active.
+- Store purchases (Apple/Google via RevenueCat) land as `Payment` rows with `provider: app_store|play_store` through the same grant path (`billingService.applyStoreGrant`), de-duplicated by `BillingEvent.eventId`. See [BILLING.md](BILLING.md).
+
+## Demand distribution
+
+```mermaid
+sequenceDiagram
+  participant P as Pharmacy
+  participant API
+  participant S as Stockists
+  P->>API: POST /demand (lines: medicine, qty)
+  API->>API: match medicines → stockists that carry them
+  API->>API: create SupplierDemand per stockist (unique demand+stockist)
+  S->>API: GET /demand (assigned slices)
+  S->>API: accept → dispatch → complete (pending→sent→accepted→dispatched→completed / rejected)
+  P-->>S: chat on the demand
+```
+
+Urgent requests: a pharmacy posts one; purchasers see pending ones, the first to accept owns it (conditional update), then both chat.
+
+## Endpoint summary
+
+84 operations across Auth, User, Payment, Billing, Demand, Urgent Request, Medicine, Company, Stockist, Staff, Purchaser, Purchasing Card, Ads, Announcements, Admin. Full table: [API.md](API.md).
+
+## Environment
+
+Copy `apps/api/.env.example` to `apps/api/.env`.
+
+| Variable | Needed | Notes |
+|---|---|---|
+| `MONGO_URI` | always | Atlas connection string |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | always | ≥32 random chars, different |
+| `FRONTEND_URL` | prod | CORS + reset-link base |
+| `RAZORPAY_KEY_ID/_SECRET/_WEBHOOK_SECRET` | prod | direct sales + debug testing |
+| `REVENUECAT_SECRET_KEY`, `REVENUECAT_WEBHOOK_AUTH` | prod | store billing |
+| `CLOUDINARY_*` | prod | document uploads |
+| `SMTP_*` | prod | reset mail; in dev the mail text is logged instead |
+
+The API validates env at boot (zod) and refuses to start in production if a required value is missing. Mobile: `apps/mobile/.env.example` (`EXPO_PUBLIC_API_URL`, RevenueCat public keys).
+
+## Deployment
+
+**API → Render** (`render.yaml`): installs only the API workspace (`npm ci -w apps/api --include=dev`), builds with `tsc`, starts `node dist/server.js`; health check `/health`. Set the secrets above in the Render dashboard (they are `sync: false`). Create the first admin with `npm run create-admin -w apps/api`.
+
+**Mobile → EAS** (`apps/mobile/eas.json`): `eas build -p android|ios --profile production`, then `eas submit`. Needs a dev build (not Expo Go) for RevenueCat, Skia and Razorpay. Store listing, legal pages and review notes: [`store/`](../store); step list in `store/release-checklist.md`.
+
+## Not built (by design, for later)
+
+WebSockets for chat (polling today), a push-sending backend (tokens are collected, nothing sends yet), CI/CD, Sentry/analytics, per-user rate limiting, an automated device test pass.
