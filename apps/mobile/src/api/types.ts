@@ -10,6 +10,9 @@ export interface AccessInfo {
   paymentStatus: "unpaid" | "paid" | "failed";
   subscriptionPlan: "monthly" | "quarterly" | "yearly" | null;
   subscriptionEndDate: string | null;
+  /** Who the current time came from: decides whether "Manage" opens the store or the plans screen. */
+  billingProvider?: "razorpay" | "app_store" | "play_store" | null;
+  autoRenews?: boolean;
   trial: { active: boolean; endDate: string | null; daysRemaining: number };
 }
 

@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { RefreshControl, View } from "react-native";
+import { Linking, RefreshControl, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -10,6 +10,7 @@ import { useDeleteAccount, useMe } from "@api/hooks/useUser";
 import { displayName } from "@api/types";
 import { ROLE_META } from "@features/auth/roles";
 import { AccountStatusCard } from "@features/home/AccountStatusCard";
+import { MANAGE_SUBSCRIPTION_URL } from "@features/billing/products";
 import { useAuthStore } from "@store/authStore";
 import { useThemeStore, type ThemePreference } from "@store/themeStore";
 import { useTheme } from "@theme";
@@ -31,6 +32,7 @@ export default function ProfileScreen({ extras }: { extras?: ReactNode }) {
   const [pw, setPw] = useState("");
   const [pwError, setPwError] = useState<string | null>(null);
   const subscriber = role === "medical_owner" || role === "purchaser";
+  const access = useAuthStore((s) => s.access);
   const insets = useSafeAreaInsets();
   const scrollY = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => { scrollY.value = e.contentOffset.y; });
@@ -87,7 +89,12 @@ export default function ProfileScreen({ extras }: { extras?: ReactNode }) {
       {subscriber && (
         <>
           <AccountStatusCard />
-          <Button label="Manage subscription" variant="outline" leftIcon="card-outline" onPress={() => router.push("/subscription-plans")} />
+          <Button
+            label={access?.billingProvider && access.billingProvider !== "razorpay" ? `Manage in ${access.billingProvider === "app_store" ? "the App Store" : "Google Play"}` : "Manage subscription"}
+            variant="outline"
+            leftIcon="card-outline"
+            onPress={() => (access?.billingProvider === "app_store" || access?.billingProvider === "play_store" ? void Linking.openURL(MANAGE_SUBSCRIPTION_URL[access.billingProvider]) : router.push("/subscription-plans"))}
+          />
         </>
       )}
 
@@ -110,7 +117,7 @@ export default function ProfileScreen({ extras }: { extras?: ReactNode }) {
         </View>
       </Modal>
 
-      <Modal visible={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete your account?" message="This permanently removes your profile, documents and sign-in. Payment records are kept for accounting. This cannot be undone.">
+      <Modal visible={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete your account?" message={`This permanently removes your profile, documents and sign-in. Payment records are kept for accounting. This cannot be undone.${access?.billingProvider === "app_store" || access?.billingProvider === "play_store" ? ` Deleting your account does not cancel your ${access.billingProvider === "app_store" ? "App Store" : "Google Play"} subscription: cancel it in your store account settings too.` : ""}`}>
         <View style={{ gap: t.spacing.md, marginTop: t.spacing.sm }}>
           <Input label="Confirm with your password" value={pw} onChangeText={(v) => { setPw(v); setPwError(null); }} error={pwError} secureTextEntry />
           <Button label="Delete permanently" variant="danger" loading={del.isPending} onPress={deleteAccount} />

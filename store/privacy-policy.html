@@ -38,7 +38,8 @@ nav{display:flex;gap:1rem;flex-wrap:wrap;font-size:.9rem;margin-bottom:1.2rem}
 <tr><td>Account and business details</td><td>Name, business name, email address, phone number, address, drug licence number (pharmacies, stockists), role, password (stored only as a one-way hash)</td><td>Sign-up and profile edits</td></tr>
 <tr><td>Verification documents</td><td>Photo of your drug licence; photo of an identity document and a personal photo (purchasers, staff); stockist licence photo (optional)</td><td>Sign-up. Used only to verify you</td></tr>
 <tr><td>Content you create</td><td>Demand lists, urgent requests, medicines you carry, chat messages, announcements you read</td><td>While using the app</td></tr>
-<tr><td>Payment records</td><td>Plan chosen, amount, status, time, and the Razorpay order and payment reference numbers. <strong>We do not receive or store your card, UPI or bank details</strong>; they are entered with our payment processor</td><td>When you subscribe</td></tr>
+<tr><td>Payment records</td><td>Plan chosen, amount, status, time, and the payment reference numbers from Apple, Google or Razorpay. <strong>We do not receive or store your card, UPI or bank details</strong>; they are entered with Apple, Google or our payment processor</td><td>When you subscribe</td></tr>
+<tr><td>Purchase identifiers</td><td>Your Meditrap account id is shared with our subscription manager (RevenueCat) so store purchases are linked to your account</td><td>When you open the subscription screen</td></tr>
 <tr><td>Device and notification data</td><td>Push-notification token and platform, so we can send you alerts</td><td>If you allow notifications</td></tr>
 <tr><td>Security logs</td><td>IP address, device/browser string, sign-in and administrative actions with timestamps</td><td>Automatically, for security and fraud prevention</td></tr>
 <tr><td>Ad engagement</td><td>Counts of views and taps on sponsored items (not tied to a profile)</td><td>When ads are shown</td></tr>
@@ -61,7 +62,9 @@ nav{display:flex;gap:1rem;flex-wrap:wrap;font-size:.9rem;margin-bottom:1.2rem}
 <li><strong>Meditrap administrators</strong> can view your account details and, for verification, your uploaded documents. Each document view is logged.</li>
 <li><strong>Service providers</strong> who process data on our behalf:
   <ul>
-  <li>Razorpay — payment processing</li>
+  <li>Apple and Google — in-app subscription billing</li>
+  <li>RevenueCat — subscription management (receives your account id, store purchase and renewal data)</li>
+  <li>Razorpay — payment processing for direct purchases</li>
   <li>Cloudinary — private storage of verification documents and ad media</li>
   <li>MongoDB Atlas — database hosting ([[FILL: region]])</li>
   <li>[[FILL: hosting provider, e.g. Render]] — application hosting ([[FILL: region]])</li>

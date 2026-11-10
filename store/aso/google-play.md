@@ -35,7 +35,7 @@ TRUST AND SECURITY
 • Subscription payments are processed by Razorpay. Meditrap never sees or stores your card details.
 
 PRICING
-Pharmacies and purchasers start with a 90-day free trial. No card is needed. After the trial, choose 1 month (₹300), 3 months (₹600) or 12 months (₹1,200). Plans do not renew automatically. Stockists and staff use Meditrap free of charge.
+Pharmacies and purchasers start with a 90-day free trial. No card is needed. After the trial, choose a 1-month, 3-month or 12-month subscription; the price is shown in the app before you buy. Subscriptions renew automatically until you cancel in your Google Play account settings. Stockists and staff use Meditrap free of charge.
 
 IMPORTANT
 Meditrap is a business-to-business tool for licensed pharmacies and their suppliers. It does not sell or deliver medicines to consumers, does not provide medical advice, and does not process prescriptions. Orders, pricing and delivery are agreed directly between pharmacies and their suppliers.
@@ -101,7 +101,7 @@ Meditrap लाइसेंस प्राप्त फार्मेसी �
 • सब्सक्रिप्शन का भुगतान Razorpay संभालता है। Meditrap आपके कार्ड की जानकारी न देखता है, न रखता है।
 
 कीमत
-फार्मेसी और परचेज़र 90 दिन के मुफ़्त ट्रायल से शुरू करते हैं। कार्ड की ज़रूरत नहीं। ट्रायल के बाद 1 महीना (₹300), 3 महीने (₹600) या 12 महीने (₹1,200) चुनें। प्लान अपने आप रिन्यू नहीं होते। स्टॉकिस्ट और स्टाफ के लिए Meditrap मुफ़्त है।
+फार्मेसी और परचेज़र 90 दिन के मुफ़्त ट्रायल से शुरू करते हैं। कार्ड की ज़रूरत नहीं। ट्रायल के बाद 1 महीने, 3 महीने या 12 महीने की सब्सक्रिप्शन चुनें; खरीदने से पहले ऐप में कीमत दिखती है। सब्सक्रिप्शन तब तक अपने आप रिन्यू होती है जब तक आप अपने Google Play खाते की सेटिंग में उसे रद्द न करें। स्टॉकिस्ट और स्टाफ के लिए Meditrap मुफ़्त है।
 
 ज़रूरी बात
 Meditrap लाइसेंस प्राप्त फार्मेसी और उनके सप्लायर के बीच का बिज़नेस टूल है। यह आम ग्राहकों को दवा न बेचता है, न पहुँचाता है, चिकित्सा सलाह नहीं देता और प्रिस्क्रिप्शन प्रोसेस नहीं करता। ऑर्डर, दाम और डिलीवरी फार्मेसी और सप्लायर आपस में तय करते हैं।

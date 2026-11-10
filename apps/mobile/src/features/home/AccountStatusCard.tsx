@@ -11,7 +11,7 @@ export function AccountStatusCard() {
   const toPlans = () => router.push("/subscription-plans");
 
   if (access.subscriptionEndDate && new Date(access.subscriptionEndDate) > new Date())
-    return <SubscriptionBanner plan={access.subscriptionPlan} endDate={access.subscriptionEndDate} onRenew={toPlans} />;
+    return <SubscriptionBanner plan={access.subscriptionPlan} endDate={access.subscriptionEndDate} autoRenews={access.autoRenews} onRenew={toPlans} />;
   if (!access.trial.endDate) return null;
   return <TrialBanner daysRemaining={access.trial.active ? access.trial.daysRemaining : 0} onUpgrade={toPlans} />;
 }

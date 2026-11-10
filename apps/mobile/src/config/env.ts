@@ -7,6 +7,11 @@ if (!apiUrl && !__DEV__) {
 
 export const env = {
   apiUrl: apiUrl ?? "http://localhost:5000",
+  /** RevenueCat public SDK keys (safe to ship; they cannot read or change entitlements server-side). */
+  rcIosKey: process.env.EXPO_PUBLIC_RC_IOS_KEY,
+  rcAndroidKey: process.env.EXPO_PUBLIC_RC_ANDROID_KEY,
+  /** DEV ONLY: "razorpay" lets a debug build use the Razorpay WebView flow. Ignored in production builds (store rules). */
+  billingOverride: __DEV__ ? process.env.EXPO_PUBLIC_BILLING : undefined,
   /** Base URL where privacy-policy.html / terms-of-service.html are hosted (store/ folder). Links are hidden when unset. */
   legalUrl: process.env.EXPO_PUBLIC_LEGAL_URL?.replace(/\/+$/, ""),
 } as const;

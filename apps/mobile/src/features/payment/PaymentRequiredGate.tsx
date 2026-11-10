@@ -5,9 +5,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLogout } from "@api/hooks/useAuth";
 import { useAuthStore } from "@store/authStore";
 import { useTheme } from "@theme";
-import { formatINR } from "@utils/format";
+import { SubscriptionDisclosure } from "@features/billing/SubscriptionDisclosure";
+import { BEST_PLAN, usePlanPicker } from "@features/billing/usePlanPicker";
 import { Button, Icon, PlanCard, Skeleton, Text } from "@ui";
-import { BEST_PLAN, perMonthLabel, usePlanPicker } from "./usePlanPicker";
 
 /**
  * Full-screen gate shown when the trial or subscription has ended. The app underneath stays mounted but is
@@ -18,7 +18,7 @@ export function PaymentRequiredGate({ visible }: { visible: boolean }) {
   const insets = useSafeAreaInsets();
   const access = useAuthStore((s) => s.access);
   const logout = useLogout();
-  const { plans, selected, setSelected, chosen, pay, paying } = usePlanPicker();
+  const p = usePlanPicker();
   if (!visible) return null;
 
   const wasTrial = !!access && !access.subscriptionEndDate;
@@ -32,12 +32,15 @@ export function PaymentRequiredGate({ visible }: { visible: boolean }) {
             <Text variant="headlineMedium" align="center" accessibilityRole="header">{wasTrial ? "Your free trial has ended" : "Your subscription has ended"}</Text>
             <Text variant="bodyMedium" color="textSecondary" align="center">Choose a plan to keep ordering, chatting with stockists and posting urgent requests.</Text>
           </View>
-          {plans.isPending && <View style={{ gap: 10 }}><Skeleton height={76} radius={16} /><Skeleton height={76} radius={16} /></View>}
-          {plans.data?.map((p, i) => (
-            <PlanCard key={p.key} index={i} label={p.label} price={formatINR(p.amount)} perMonth={p.durationInDays > 31 ? `${perMonthLabel(p)} / month` : undefined} badge={p.key === BEST_PLAN ? "Best value" : undefined} selected={selected === p.key} onSelect={() => setSelected(p.key)} />
+          {p.isPending && <View style={{ gap: 10 }}><Skeleton height={76} radius={16} /><Skeleton height={76} radius={16} /></View>}
+          {p.rows.map((r, i) => (
+            <PlanCard key={r.key} index={i} label={r.label} price={r.priceLabel} perMonth={r.perMonthLabel ? `${r.perMonthLabel} / month` : undefined} badge={r.key === BEST_PLAN ? "Best value" : undefined} selected={p.selected === r.key} onSelect={() => p.setSelected(r.key)} />
           ))}
-          {plans.isError && <Button label="Couldn't load plans. Try again" variant="outline" onPress={() => void plans.refetch()} />}
-          <Button label={chosen ? `Pay ${formatINR(chosen.amount)}` : "Continue"} size="lg" leftIcon="lock-closed" disabled={!chosen} loading={paying} onPress={pay} />
+          {(p.isError || (!p.isPending && p.mode !== "none" && p.rows.length === 0)) && <Button label="Couldn't load plans. Try again" variant="outline" onPress={p.refetch} />}
+          {p.mode === "none" && <Text variant="bodyMedium" color="textSecondary" align="center">Subscribe in the iOS or Android app.</Text>}
+          <Button label={p.chosen ? `Subscribe · ${p.chosen.priceLabel}` : "Continue"} size="lg" leftIcon="lock-closed" disabled={!p.chosen} loading={p.paying} onPress={() => void p.pay()} />
+          {p.mode === "store" && <Button label="Restore purchases" variant="ghost" size="sm" disabled={p.paying} onPress={() => void p.restorePurchases()} />}
+          <SubscriptionDisclosure />
           <Button label="Sign out" variant="ghost" size="sm" onPress={() => logout.mutate()} />
         </Animated.View>
       </ScrollView>

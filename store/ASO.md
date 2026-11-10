@@ -88,30 +88,24 @@ Capture on a clean seeded account (`npm run dev:mem -w apps/api` gives realistic
 | Week 4 | Run a screenshot-order experiment (urgent request first vs welcome first) |
 | Monthly | Re-localise copy with real review language |
 
-## 8. Compliance: in-app purchase (decision needed before release)
-**What we sell:** a subscription that unlocks features *inside the app* (demands, urgent requests, chat). That is a **digital service**, not a physical good or real-world service. Razorpay is fine for physical goods and real-world services; it is **not** automatically fine for this.
+## 8. Compliance: in-app purchase — DECIDED: store billing (option A)
 
-### Apple (iOS)
-- **Guideline 3.1.1:** apps that unlock features or functionality (including subscriptions) must use **In-App Purchase**.
-- **Guideline 3.1.3(c) Enterprise Services** allows other payment methods only for apps **sold directly to organisations or groups** for their employees/students. Apple's own App Review replies say individuals/consumers should use IAP. Our plans are self-serve and priced for single shop owners (₹300/month), so this exemption will very likely **not** apply, and review outcomes here are inconsistent (public developer-forum threads show ongoing disputes).
-- I could not find any India-specific exemption.
+**Decision (made):** subscriptions are sold through **Apple In-App Purchase and Google Play Billing**, managed with **RevenueCat**; Razorpay stays for direct/invoiced customers and debug testing only. Implementation and setup: `docs/BILLING.md`.
 
-### Google Play (Android)
-- Play's payments policy generally requires **Google Play Billing** for digital goods in apps.
-- In India, Google opened **user-choice / alternative billing** in 2023 (a third-party option shown next to Play Billing, with a reduced service fee; conditions reported: registered business, PCI-DSS compliance, grievance process). Whether it applies to your account and the current terms must be checked in Play Console; search results about 2026 changes were not consistent. **Do not assume** Razorpay-only passes review.
+**Why:** the plans unlock features inside the app, which both stores treat as a digital subscription.
+- *Apple* guideline 3.1.1 requires In-App Purchase for that. Exemption 3.1.3(c) covers apps sold directly to organisations; Apple's own reviewers say individual buyers should use IAP, and our self-serve plans for single shop owners look like individual buyers.
+- *Google Play* generally requires Play Billing for digital goods. India has had an alternative / user-choice billing programme since 2023 with conditions, but its current terms could not be confirmed from official pages. Razorpay-only was not safe to assume.
+- Checked only through public search results, not the stores' current policy pages. Re-read both before submission.
 
-### Options
-| | A. Store billing in both apps (recommended) | B. Sales-led B2B accounts | C. Razorpay only |
-|---|---|---|---|
-| How | StoreKit + Play Billing via RevenueCat; keep Razorpay for web / direct invoices | Organisations buy via sales; app has **no** purchase UI or external pricing | Ship as built |
-| Store risk | Lowest | Medium (3.1.3(c) must apply: sold to organisations) | **High on iOS; uncertain on Android** |
-| Cost | Store fee (15% under the small-business programmes, up to 30%) | None | ~2% gateway fee |
-| Work | RevenueCat integration + server entitlement sync (the API already has a `Payment`/subscription model to extend) | Remove in-app plans/pay screens on iOS | None |
-
-**Recommendation:** A. Ship Android first with Play Billing, iOS with StoreKit, and keep Razorpay for web/direct customers (price is the same, so no "steering" copy is needed). Until then, do not submit to review with the current Razorpay-only purchase screen. Listing copy avoids naming any payment provider on iOS for this reason.
+**Consequences of the decision**
+- **Auto-renewing subscriptions** (the store norm): renew until cancelled in the store. Terms, refund policy and listings are updated accordingly. Razorpay purchases (direct) remain prepaid and non-renewing.
+- **Store fee:** 15% under the small-business programmes (Apple Small Business Program; Google's reduced rate on the first $1M/yr), otherwise up to 30%.
+- **Prices:** set per store with the nearest price points to ₹300 / ₹600 / ₹1,200; the app shows the store's own price; copy never hard-codes it.
+- **Refunds and cancellation of store purchases** are handled by Apple/Google (the app links to the store's subscription settings).
+- **Listing/paywall rules:** Apple wants renewal terms, price, Restore purchases and Terms/Privacy links on the paywall and in the description (done). Do not mention Razorpay or external payment in the iOS app or listing.
 
 ### Other compliance points
-- **Account deletion:** in-app flow exists (required by both stores) — also needs a public **web** deletion-request URL for Google Play's Data safety form. Host a simple page at [[FILL: deletion URL]].
+- **Account deletion:** in-app flow exists (required by both stores). Cancelling a store subscription is separate: tell users in the deletion dialog to cancel in the store (open item below). Google Play also needs a public **web** deletion URL: [[FILL: deletion URL]].
 - **Pharmacy-related policy:** state "B2B, no consumer sales, no medical advice" in metadata (done). Don't enable any feature that sells prescription drugs to the public.
-- **Ads:** sponsored content is labelled "Sponsored"; no personalised/third-party ad SDKs, so no ad-ID declarations beyond what Data safety asks.
+- **Ads:** sponsored content is labelled "Sponsored"; no third-party ad SDKs.
 - **Children:** 18+ audience; no child-directed features.

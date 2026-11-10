@@ -21,8 +21,9 @@ The **administrator** role is internal (approving accounts, managing the catalog
 
 ## Subscription and payment
 - New pharmacies and purchasers get a 90-day free trial with no payment details. After that they buy a prepaid plan (1/3/12 months).
-- [[FILL after the billing decision in store/ASO.md §8: "On iOS the subscription is purchased with In-App Purchase. Sandbox account: …" / "On Android it is purchased with Google Play Billing."]]
-- Plans do not auto-renew.
+- Subscriptions are purchased with **In-App Purchase on iOS** and **Google Play Billing on Android** (auto-renewing: 1, 3 or 12 months). The paywall shows the store price, renewal terms, Restore purchases and Terms/Privacy links.
+- The demo pharmacy/purchaser accounts already have an active subscription. To exercise the purchase flow, sign in with a **new** pharmacy account whose trial has ended, or use the sandbox Apple ID / licence-tester account: [[FILL: sandbox tester credentials]].
+- After a first purchase an admin verifies the business (demo accounts are pre-verified).
 
 ## Permissions (why each is requested)
 | Permission | Why | When asked |

@@ -27,11 +27,11 @@ Answers reflect what the app and API do **today**. Re-check every row if you add
 | Photos and videos → Videos | Yes (admin-uploaded ad media only) | No | n/a for end users | App functionality |
 | Messages → Other in-app messages | Yes (chat) | No | Optional (feature use) | App functionality |
 | App activity → Other user-generated content | Yes (demands, urgent requests) | No | Required for core feature | App functionality |
-| Device or other IDs | Yes (push-notification token) | No | **Optional** (notification permission) | App functionality |
+| Device or other IDs | Yes (push-notification token; account id sent to RevenueCat as the purchase user id) | No | Push token optional; purchase id only when subscribing | App functionality |
 | Location, Contacts, Calendar, Audio, Health & fitness, Web browsing, App info & performance | **No** | — | — | — |
 
 **Notes**
-1. *Sharing:* data processed by service providers on our behalf (Razorpay, Cloudinary, MongoDB Atlas, hosting, email, push delivery) is **not** "sharing" under Google's definition. Data other users see is the product's purpose (a stockist seeing a pharmacy's demand) and is user-initiated. If Play review disagrees, switch the affected rows to "Shared" with purpose "App functionality".
+1. *Sharing:* data processed by service providers on our behalf (RevenueCat, Apple/Google billing, Razorpay, Cloudinary, MongoDB Atlas, hosting, email, push delivery) is **not** "sharing" under Google's definition. Data other users see is the product's purpose (a stockist seeing a pharmacy's demand) and is user-initiated. If Play review disagrees, switch the affected rows to "Shared" with purpose "App functionality".
 2. *Security practices:* encrypted in transit; data deletion request mechanism; committed to Play Families policy: no.
 3. Access to documents is restricted to admins and logged (mention in the privacy policy, already done).
 
@@ -50,6 +50,9 @@ Tracking: **No** (no advertising identifiers, no data broker sharing). All data 
 | Financial Info → Payment Info | **No** | Handled by the payment provider/IAP |
 | Sensitive Info | **No** (government-ID *photos* are declared as Photos; we do not collect ID numbers) | If Apple asks, describe them as verification documents |
 | Location, Contacts, Browsing/Search History, Usage Data, Diagnostics | **No** | Update if analytics/crash SDKs are added |
+
+## RevenueCat
+RevenueCat also receives device/IP-level data as a processor. Read its current data-processing documentation and mirror anything it adds (e.g. IP address, device identifiers) in both forms before submitting.
 
 ## Before you submit
 - [ ] Privacy policy URL is live and matches these answers.

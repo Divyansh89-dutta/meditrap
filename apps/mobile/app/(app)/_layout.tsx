@@ -1,5 +1,6 @@
 import { Redirect, Stack, useSegments } from "expo-router";
 import { View } from "react-native";
+import { useBillingIdentity } from "@features/billing/useBillingIdentity";
 import { usePushNotifications } from "@features/notifications/usePushNotifications";
 import { PaymentRequiredGate } from "@features/payment/PaymentRequiredGate";
 import { useMe } from "@api/hooks/useUser";
@@ -20,6 +21,7 @@ export default function AppLayout() {
   const segments = useSegments() as string[];
   useMe(); // keeps account state (and so the gate) fresh
   usePushNotifications();
+  useBillingIdentity();
 
   const leaf = segments[segments.length - 1];
   if (gate === "verification" && leaf !== "payment-pending") return <Redirect href="/payment-pending" />;

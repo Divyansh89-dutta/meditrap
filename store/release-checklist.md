@@ -3,7 +3,7 @@
 Work top to bottom. Items marked **GATE** block store submission.
 
 ## 0. Decisions and legal (GATE)
-- [ ] **Billing path decided** (`store/ASO.md` §8): Play Billing + StoreKit (recommended), or sales-led B2B. Razorpay-only is **not** safe to submit.
+- [ ] **Store billing live** (decided: option A, see `docs/BILLING.md`): subscription products created in App Store Connect and Play Console, RevenueCat configured, sandbox/licence-tester purchases verified end to end (buy, restore, cancel, refund, wrong-account). Razorpay-only builds are **not** submitted.
 - [ ] Legal entity, support email, grievance officer, addresses filled in **every** `[[FILL …]]` marker: run `npm run store:check-fill` → must report **0**.
 - [ ] Privacy policy, Terms, Refund pages **published on HTTPS** and the URLs entered in both stores and in `EXPO_PUBLIC_LEGAL_URL`.
 - [ ] Counsel has reviewed privacy policy and terms (DPDP Act obligations, GST wording, jurisdiction).
@@ -12,7 +12,8 @@ Work top to bottom. Items marked **GATE** block store submission.
 ## 1. Backend (production)
 - [ ] MongoDB Atlas production cluster; IP/network access restricted; backups on; `MONGO_URI` set.
 - [ ] Render service from `render.yaml`; env vars set: `MONGO_URI`, `RAZORPAY_*`, `CLOUDINARY_*`, `SMTP_*`, `FRONTEND_URL`, `NODE_ENV=production`. JWT secrets generated (≥32 chars; never reuse dev).
-- [ ] **Razorpay live keys** + webhook `https://<api>/api/payment/webhook` with events `payment.captured`, `order.paid`, `payment.failed`, `refund.processed`; webhook secret set. Do a ₹1/low-value live test, then refund it.
+- [ ] **RevenueCat:** `REVENUECAT_WEBHOOK_AUTH` + `REVENUECAT_SECRET_KEY` set on Render; webhook URL configured in RevenueCat; dashboard **TEST** event returns 200; app builds have `EXPO_PUBLIC_RC_IOS_KEY` / `EXPO_PUBLIC_RC_ANDROID_KEY`.
+- [ ] *(Only if you sell directly outside the stores)* **Razorpay live keys** + webhook `https://<api>/api/payment/webhook` with events `payment.captured`, `order.paid`, `payment.failed`, `refund.processed`; webhook secret set. Do a ₹1/low-value live test, then refund it.
 - [ ] Cloudinary production account; confirm uploads are `authenticated` (not public) in the dashboard.
 - [ ] SMTP/email domain with SPF + DKIM; send a real password-reset and confirm inbox delivery.
 - [ ] Custom API domain, **SSL active**, `GET /health` returns 200 with `db: up`.
@@ -36,7 +37,7 @@ Work top to bottom. Items marked **GATE** block store submission.
 - [ ] Create app (name from `store/aso/google-play.md`), default language en-IN, add hi-IN.
 - [ ] Store listing: texts, 512 icon, feature graphic, 8 phone screenshots (EN + HI captions).
 - [ ] **App content:** privacy policy URL; Data safety (`store/data-safety.md`); content rating (IARC); target audience 18+; ads declaration (**contains ads**: sponsored stockist content); health apps declaration; **app access** → paste credentials from `store/app-review-notes.md`.
-- [ ] Billing set up (Play Billing products, or the approved alternative-billing programme).
+- [ ] Subscriptions `meditrap_monthly|quarterly|yearly` created and **active**; app uploaded to internal testing so licence testers can buy (Play Billing needs a Play-installed build).
 - [ ] Testing: internal testing track first. **Personal developer accounts created recently need a closed test (about 12 testers for 14 days) before production — verify the current requirement for your account type**; organisation accounts are usually exempt.
 - [ ] Upload AAB (`eas submit --platform android --profile production`), fix pre-launch report findings (accessibility, crashes, permissions).
 - [ ] Roll out staged (e.g. 20% → 100%).
@@ -46,13 +47,13 @@ Work top to bottom. Items marked **GATE** block store submission.
 - [ ] App record: name, subtitle, keywords, description, promo text, categories, copyright, support/marketing/privacy URLs.
 - [ ] 6.9" screenshots (1320×2868), EN + HI captions.
 - [ ] **App Privacy** labels (`store/data-safety.md`); age rating questionnaire; export compliance (`ITSAppUsesNonExemptEncryption` already false).
-- [ ] In-App Purchase products created and approved (if option A).
+- [ ] Subscription group + the 3 auto-renewing products created, with review screenshot and localisations; submitted **with** the first binary. Terms/Privacy links also in the description (done in the listing text).
 - [ ] **App Review Information:** demo accounts + notes from `store/app-review-notes.md`.
 - [ ] `eas submit --platform ios --profile production`; TestFlight internal test; then submit for review.
 
 ## 5. Product quality gates (from the original brief)
 - [ ] All API endpoints exercised (Postman collection in `docs/`).
-- [ ] Payment flow tested in Razorpay **test mode**, then live (see §1).
+- [ ] Store purchase flow tested on real devices (sandbox/licence tester), including Restore and refund handling. (Razorpay test mode only matters for direct sales.)
 - [ ] Push notifications working end to end.
 - [ ] Deep links working (`meditrapapp://reset-password?...`); add universal/app links if a domain is available.
 - [ ] Privacy policy URL live · Terms URL live.
