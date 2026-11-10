@@ -1,0 +1,43 @@
+import type { Server } from "node:http";
+import { connectDB, disconnectDB } from "./config/db.js";
+import { env } from "./config/env.js";
+import { createApp } from "./app.js";
+
+let server: Server | undefined;
+let closing = false;
+
+async function shutdown(reason: string, code = 0) {
+  if (closing) return;
+  closing = true;
+  console.log(`[server] shutting down (${reason})`);
+  const force = setTimeout(() => process.exit(1), 10_000);
+  force.unref();
+  try {
+    if (server) await new Promise<void>((res) => server!.close(() => res()));
+    await disconnectDB();
+  } finally {
+    process.exit(code);
+  }
+}
+
+async function main() {
+  await connectDB();
+  server = createApp().listen(env.PORT, () => console.log(`[server] listening on :${env.PORT} (${env.NODE_ENV})`));
+  server.keepAliveTimeout = 65_000; // above Render's 60s proxy idle timeout
+}
+
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));
+process.on("unhandledRejection", (e) => {
+  console.error("[server] unhandledRejection:", e);
+  void shutdown("unhandledRejection", 1);
+});
+process.on("uncaughtException", (e) => {
+  console.error("[server] uncaughtException:", e);
+  void shutdown("uncaughtException", 1);
+});
+
+main().catch((e) => {
+  console.error("[server] failed to start:", e);
+  process.exit(1);
+});
