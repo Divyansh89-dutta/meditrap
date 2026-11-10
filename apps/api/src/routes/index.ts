@@ -9,6 +9,7 @@ import auth from "./auth.js";
 import company from "./company.js";
 import demand from "./demand.js";
 import medicine from "./medicine.js";
+import payment from "./payment.js";
 import purchaser from "./purchaser.js";
 import purchasingCard from "./purchasingCard.js";
 import staff from "./staff.js";
@@ -24,7 +25,7 @@ apiRouter.use("/auth", auth);
 
 // 2. Authenticated only: reachable while unpaid / pending verification so the user can pay, see status, or delete their account.
 apiRouter.use("/user", authenticate, user);
-// (payment routes are mounted here in Phase 1D, also authenticate-only)
+apiRouter.use("/payment", authenticate, payment); // POST /payment/webhook is mounted separately in app.ts, before the JSON parser
 
 // 3. Everything else: authenticate FIRST, then the subscription gate (req.user exists by then).
 const guarded = Router();
