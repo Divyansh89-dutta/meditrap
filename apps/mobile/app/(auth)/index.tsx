@@ -5,6 +5,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { useEffect } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { HeroBackground } from "@features/auth/HeroBackground";
 import { PUBLIC_ROLES, ROLE_META } from "@features/auth/roles";
 import { useTheme } from "@theme";
 import { Card, Icon, Text } from "@ui";
@@ -25,9 +26,8 @@ export default function Welcome() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.colors.background }} contentContainerStyle={{ paddingBottom: insets.bottom + t.spacing.xxl }} showsVerticalScrollIndicator={false}>
-      <LinearGradient colors={t.colors.gradientHero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingTop: insets.top + t.spacing.xxxl, paddingBottom: t.spacing.xxxl, alignItems: "center", borderBottomLeftRadius: 40, borderBottomRightRadius: 40, overflow: "hidden" }}>
-        <View pointerEvents="none" style={{ position: "absolute", top: -60, right: -50, width: 220, height: 220, borderRadius: 110, backgroundColor: "rgba(255,255,255,0.07)" }} />
-        <View pointerEvents="none" style={{ position: "absolute", bottom: -70, left: -40, width: 200, height: 200, borderRadius: 100, backgroundColor: "rgba(255,255,255,0.05)" }} />
+      <View style={{ paddingTop: insets.top + t.spacing.xxxl, paddingBottom: t.spacing.xxxl, alignItems: "center", borderBottomLeftRadius: 40, borderBottomRightRadius: 40, overflow: "hidden" }}>
+        <HeroBackground colors={t.colors.gradientHero} />
         <Animated.View style={logo}>
           <Image source={require("../../assets/splash-icon.png")} style={{ width: 104, height: 104 }} accessibilityLabel="Meditrap logo" />
         </Animated.View>
@@ -36,7 +36,7 @@ export default function Welcome() {
           <Text variant="displayLarge" style={{ color: "#fff" }} accessibilityRole="header">Meditrap</Text>
           <Text variant="titleMedium" align="center" style={{ color: "rgba(255,255,255,0.9)" }}>Connecting Pharmacies to Suppliers</Text>
         </Animated.View>
-      </LinearGradient>
+      </View>
 
       <View style={{ padding: t.spacing.lg, gap: t.spacing.md, marginTop: t.spacing.sm }}>
         <Animated.View entering={FadeInDown.delay(300)}>

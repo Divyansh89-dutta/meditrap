@@ -41,8 +41,8 @@ function TabItem({ focused, label, badge, a11y, onPress, onLongPress, icon }: It
       <Animated.View style={iconStyle}>
         {icon(color)}
         {badge !== undefined && badge !== 0 && (
-          <View style={{ position: "absolute", top: -4, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: t.isDark ? t.colors.error : "#B91C1C", alignItems: "center", justifyContent: "center" }}>
-            <Text variant="labelSmall" style={{ color: t.isDark ? "#450A0A" : "#fff", fontSize: 10, lineHeight: 12, letterSpacing: 0 }}>{String(badge)}</Text>
+          <View style={{ position: "absolute", top: -4, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: t.colors.dangerFill, alignItems: "center", justifyContent: "center" }}>
+            <Text variant="labelSmall" style={{ color: t.colors.onDanger, fontSize: 10, lineHeight: 12, letterSpacing: 0 }}>{String(badge)}</Text>
           </View>
         )}
       </Animated.View>

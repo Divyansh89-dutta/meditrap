@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, View } from "react-native";
+import Animated, { FadeOut } from "react-native-reanimated";
 import { errorMessage } from "@api/errors";
 import { useTheme } from "@theme";
-import { AnimatedList, Card, EmptyState, Fab, Header, SkeletonRow, TAB_BAR_CLEARANCE, type FabAction, type IconName } from "@ui";
+import { AnimatedList, EmptyState, ErrorState, Fab, Header, SkeletonRow, TAB_BAR_CLEARANCE, type FabAction, type IconName } from "@ui";
 
 interface ListQuery<T> {
   items: T[];
@@ -28,12 +29,14 @@ interface Props<T> {
   /** Filters/search shown above the list. */
   header?: ReactNode;
   fab?: { label: string; icon?: IconName; actions: FabAction[] };
+  /** Rendered last (modals/sheets that belong to this screen). */
+  sheet?: ReactNode;
   /** Clear the floating tab bar (screens inside a tab group). */
   inTabs?: boolean;
 }
 
 /** The standard list screen: skeleton → data (infinite scroll, pull-to-refresh) / empty / error. */
-export function ListScreen<T>({ title, subtitle, onBack, right, query, renderItem, keyExtractor, empty, header, fab, inTabs }: Props<T>) {
+export function ListScreen<T>({ title, subtitle, onBack, right, query, renderItem, keyExtractor, empty, header, fab, sheet, inTabs }: Props<T>) {
   const t = useTheme();
   const bottom = (inTabs ? TAB_BAR_CLEARANCE : 24) + (fab ? 72 : 0);
 
@@ -42,11 +45,9 @@ export function ListScreen<T>({ title, subtitle, onBack, right, query, renderIte
       <Header title={title} subtitle={subtitle} onBack={onBack} right={right} />
       {header && <View style={{ paddingHorizontal: t.spacing.lg, paddingBottom: t.spacing.md, gap: t.spacing.md }}>{header}</View>}
       {query.isPending ? (
-        <View style={{ padding: t.spacing.lg, gap: t.spacing.sm }}>{[0, 1, 2, 3, 4].map((i) => <SkeletonRow key={i} />)}</View>
+        <Animated.View exiting={FadeOut.duration(160)} style={{ padding: t.spacing.lg, gap: t.spacing.sm }}>{[0, 1, 2, 3, 4].map((i) => <SkeletonRow key={i} />)}</Animated.View>
       ) : query.isError && query.items.length === 0 ? (
-        <Card variant="outline" style={{ margin: t.spacing.lg }}>
-          <EmptyState title="Couldn't load" message={errorMessage(query.error)} fallbackIcon="cloud-offline-outline" action={{ label: "Try again", onPress: () => void query.refetch() }} />
-        </Card>
+        <ErrorState title="Couldn't load" message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : (
         <AnimatedList
           data={query.items}
@@ -61,6 +62,7 @@ export function ListScreen<T>({ title, subtitle, onBack, right, query, renderIte
           contentContainerStyle={{ paddingBottom: bottom }}
         />
       )}
+      {sheet}
       {fab && <Fab label={fab.label} icon={fab.icon} actions={fab.actions} bottom={inTabs ? TAB_BAR_CLEARANCE : 24} />}
     </View>
   );

@@ -50,7 +50,51 @@ const dotLayer = (ind, x, delay, c) =>
   }, LOAD_OP + 30);
 const loading = comp("loading", LOAD_OP, [dotLayer(1, 60, 0, TEAL), dotLayer(2, 100, 6, CYAN), dotLayer(3, 140, 12, NAVY)]);
 
-for (const [name, json] of Object.entries({ empty, success, loading })) {
+
+// ---- deterministic PRNG so regenerated files don't churn in git
+let seed = 1337;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const PALETTE = [TEAL, CYAN, NAVY, GREEN, [0.98, 0.75, 0.14, 1], [0.94, 0.27, 0.27, 1], [1, 1, 1, 1]];
+
+// ---- confetti: 44 pieces burst up and outward, spin, then fall and fade (play once)
+const CONF_OP = 90;
+const confetti = comp("confetti", CONF_OP, Array.from({ length: 44 }, (_, i) => {
+  const ang = (i / 44) * Math.PI * 2 + rnd() * 0.5, power = 50 + rnd() * 70;
+  const tx = 100 + Math.cos(ang) * power, ty = 100 + Math.sin(ang) * power * 0.8 - 20;
+  const w = 7 + rnd() * 7, h = 4 + rnd() * 5, c = PALETTE[i % PALETTE.length];
+  return layer(i + 1, `p${i}`, [group([rrect(w, h, 1.5), fill(c)])], {
+    p: anim([[0, [100, 100, 0]], [28, [tx, ty, 0]], [CONF_OP, [tx + (rnd() - 0.5) * 30, ty + 70 + rnd() * 40, 0]]], true),
+    r: anim([[0, [0]], [CONF_OP, [(rnd() > 0.5 ? 1 : -1) * (360 + rnd() * 540)]]]),
+    o: anim([[0, [100]], [55, [100]], [CONF_OP, [0]]]),
+    s: anim([[0, [0, 0, 100]], [6, [100, 100, 100]], [CONF_OP, [100, 100, 100]]], true),
+  }, CONF_OP);
+}));
+
+// ---- spinner: a medical cross that turns inside a sweeping arc
+const SPIN_OP = 60;
+const spinner = comp("spinner", SPIN_OP, [
+  layer(1, "cross", [group([rrect(46, 14, 7), fill(TEAL)]), group([rrect(14, 46, 7), fill(TEAL)])], { r: anim([[0, [0]], [SPIN_OP, [360]]]), s: anim([[0, [100, 100, 100]], [30, [88, 88, 100]], [SPIN_OP, [100, 100, 100]]], true) }, SPIN_OP),
+  layer(2, "arc", [group([ellipse(96), { ty: "tm", s: still(0), e: still(28), o: anim([[0, [0]], [SPIN_OP, [360]]]), m: 1 }, stroke(CYAN, 5)])], {}, SPIN_OP),
+]);
+
+// ---- payment processing: a card gliding while rings pulse out
+const PAY_OP = 90;
+const processing = comp("processing", PAY_OP, [
+  layer(1, "card", [group([rrect(84, 54, 10), fill(NAVY)]), group([rrect(84, 12, 0, [0, -10]), fill([0.05, 0.58, 0.53, 1])]), group([rrect(26, 8, 4, [-22, 14]), fill([1, 1, 1, 0.9])])], { p: anim([[0, [100, 104, 0]], [45, [100, 94, 0]], [PAY_OP, [100, 104, 0]]], true), r: anim([[0, [-4]], [45, [4]], [PAY_OP, [-4]]]) }, PAY_OP),
+  layer(2, "ring1", [group([ellipse(120), stroke(TEAL, 3)])], { o: anim([[0, [60]], [PAY_OP, [0]]]), s: anim([[0, [60, 60, 100]], [PAY_OP, [130, 130, 100]]], true) }, PAY_OP),
+  layer(3, "ring2", [group([ellipse(120), stroke(CYAN, 3)])], { o: anim([[30, [60]], [PAY_OP, [0]]]), s: anim([[30, [60, 60, 100]], [PAY_OP, [130, 130, 100]]], true) }, PAY_OP),
+]);
+
+// ---- welcome background: soft translucent discs drifting slowly (loops)
+const BG_OP = 240;
+const welcomeBg = comp("welcome-bg", BG_OP, Array.from({ length: 9 }, (_, i) => {
+  const d = 24 + rnd() * 52, x = 20 + rnd() * 160, y = 20 + rnd() * 160, dx = (rnd() - 0.5) * 50, dy = (rnd() - 0.5) * 50;
+  return layer(i + 1, `d${i}`, [group([ellipse(d), fill(PALETTE[i % 4], 18 + rnd() * 18)])], {
+    p: anim([[0, [x, y, 0]], [BG_OP / 2, [x + dx, y + dy, 0]], [BG_OP, [x, y, 0]]], true),
+  }, BG_OP);
+}));
+
+for (const [name, json] of Object.entries({ empty, success, loading, confetti, spinner, processing, "welcome-bg": welcomeBg })) {
   writeFileSync(resolve(out, `${name}.json`), JSON.stringify(json));
   console.log(`assets/lottie/${name}.json`);
 }

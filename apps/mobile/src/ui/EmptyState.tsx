@@ -11,6 +11,8 @@ const SOURCES = {
   empty: require("../../assets/lottie/empty.json"),
   success: require("../../assets/lottie/success.json"),
   loading: require("../../assets/lottie/loading.json"),
+  spinner: require("../../assets/lottie/spinner.json"),
+  processing: require("../../assets/lottie/processing.json"),
 } as const;
 
 export interface EmptyStateProps {

@@ -2,11 +2,13 @@ import { Redirect, useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
+import { SubscriptionBanner } from "@features/home/SubscriptionBanner";
+import { TrialBanner } from "@features/home/TrialBanner";
 import { useTheme } from "@theme";
 import { useThemeStore, type ThemePreference } from "@store/themeStore";
 import {
-  AnimatedList, Avatar, Badge, BottomSheet, Button, Card, Chip, Divider, EmptyState, Header, IconButton, Input, ListItem,
-  Modal, PlanCard, ProgressBar, SearchBar, Skeleton, SkeletonRow, SkeletonText, StatCard, StatusBadge, Text, toast,
+  ActionSheet, AnimatedList, Avatar, Badge, BottomSheet, Button, Card, Celebration, Checkbox, Chip, Divider, EmptyState, ErrorState, Header, IconButton, ImageViewer, Input, ListItem,
+  Modal, PlanCard, ProgressBar, SearchBar, Skeleton, SkeletonRow, SkeletonText, StatCard, StatusBadge, Text, Toggle, toast,
 } from "@ui";
 
 /** Living documentation of the design system. Dev builds only. */
@@ -40,6 +42,11 @@ function GalleryScreen() {
   const [role, setRole] = useState("Medical owner");
   const [modal, setModal] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const [boom, setBoom] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [zoom, setZoom] = useState(false);
+  const [on, setOn] = useState(true);
+  const [checked, setChecked] = useState(false);
   const [items, setItems] = useState(["Dolo 650", "Paracetamol 500", "Insulin glargine"]);
 
   return (
@@ -140,6 +147,28 @@ function GalleryScreen() {
           />
         </Section>
 
+        <Section title="Trial & subscription banners">
+          <TrialBanner daysRemaining={52} onUpgrade={() => toast.info("Upgrade")} />
+          <TrialBanner daysRemaining={5} onUpgrade={() => toast.info("Upgrade")} />
+          <TrialBanner daysRemaining={0} onUpgrade={() => toast.info("Upgrade")} />
+          <SubscriptionBanner plan="yearly" endDate={new Date(Date.now() + 200 * 864e5).toISOString()} onRenew={() => toast.info("Renew")} />
+          <SubscriptionBanner plan="monthly" endDate={new Date(Date.now() + 4 * 864e5).toISOString()} onRenew={() => toast.info("Renew")} />
+        </Section>
+
+        <Section title="Toggles, menus & celebration">
+          <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.lg }}>
+            <Toggle value={on} onChange={setOn} accessibilityLabel="Notifications" /><Checkbox value={checked} onChange={setChecked} accessibilityLabel="Remember me" />
+            <Text variant="bodyMedium" color="textSecondary">{on ? "On" : "Off"} · {checked ? "Checked" : "Unchecked"}</Text>
+          </View>
+          <View style={{ flexDirection: "row", gap: t.spacing.sm, flexWrap: "wrap" }}>
+            <Button label="Celebrate" size="sm" fullWidth={false} leftIcon="sparkles" onPress={() => setBoom(true)} />
+            <Button label="Action sheet" size="sm" fullWidth={false} variant="outline" onPress={() => setMenu(true)} />
+            <Button label="Zoom image" size="sm" fullWidth={false} variant="outline" onPress={() => setZoom(true)} />
+          </View>
+          <Card onLongPress={() => setMenu(true)} onPress={() => toast.info("Tap")} variant="outline"><Text variant="titleMedium">Long-press me</Text><Text variant="bodySmall" color="textSecondary">Medium haptic, then an action sheet.</Text></Card>
+          <ErrorState title="Couldn't load" message="Check your connection and try again." onRetry={() => toast.info("Retry")} />
+        </Section>
+
         <Section title="Plans">
           <PlanCard label="1 Month" price="₹300" selected={plan === "monthly"} onSelect={() => setPlan("monthly")} index={0} />
           <PlanCard label="3 Months" price="₹600" perMonth="₹200 / month" selected={plan === "quarterly"} onSelect={() => setPlan("quarterly")} index={1} />
@@ -159,6 +188,9 @@ function GalleryScreen() {
         </Section>
       </Animated.ScrollView>
 
+      <Celebration play={boom} onFinish={() => setBoom(false)} />
+      <ActionSheet visible={menu} onClose={() => setMenu(false)} title="Demand" actions={[{ label: "Open", icon: "open-outline", onPress: () => toast.info("Open") }, { label: "Send again", icon: "repeat", onPress: () => toast.info("Send again") }, { label: "Delete", icon: "trash-outline", destructive: true, onPress: () => toast.error("Deleted") }]} />
+      <ImageViewer uri={zoom ? "https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/PNG_transparency_demonstration_1.png/280px-PNG_transparency_demonstration_1.png" : null} label="Sample image" onClose={() => setZoom(false)} />
       <Modal visible={modal} onClose={() => setModal(false)} title="Delete account?" message="This permanently removes your data. This cannot be undone.">
         <View style={{ gap: t.spacing.sm, marginTop: t.spacing.sm }}>
           <Button label="Delete my account" variant="danger" onPress={() => { setModal(false); toast.error("Account deleted"); }} />

@@ -14,7 +14,7 @@ export interface TabDef {
 /** Floating animated tab bar for one role's tab group. */
 export function RoleTabs({ tabs }: { tabs: TabDef[] }) {
   return (
-    <Tabs tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false, lazy: true }}>
+    <Tabs tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false, lazy: true, animation: "fade" }}>
       {tabs.map((t) => (
         <Tabs.Screen
           key={t.name}

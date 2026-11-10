@@ -16,6 +16,12 @@ export interface ThemeColors {
   /** Solid fill behind `onPrimary` text (buttons). */
   primaryFill: string;
   onPrimary: string;
+  /** Destructive fill + its text (4.5:1 in both themes). */
+  dangerFill: string;
+  onDanger: string;
+  /** Offline/attention banner fill + text. */
+  warningFill: string;
+  onWarning: string;
   secondary: string;
   accent: string;
   success: string;
@@ -54,6 +60,10 @@ export const lightColors: ThemeColors = {
   primaryText: "#0F766E",
   primaryFill: "#0F766E",
   onPrimary: "#FFFFFF",
+  dangerFill: "#B91C1C",
+  onDanger: "#FFFFFF",
+  warningFill: "#92400E",
+  onWarning: "#FFFFFF",
   secondary: "#1E3A5F",
   accent: "#06B6D4",
   success: "#10B981",
@@ -92,6 +102,10 @@ export const darkColors: ThemeColors = {
   primaryText: "#2DD4BF",
   primaryFill: "#2DD4BF",
   onPrimary: "#042F2E",
+  dangerFill: "#F87171",
+  onDanger: "#450A0A",
+  warningFill: "#FBBF24",
+  onWarning: "#451A03",
   secondary: "#93C5FD",
   accent: "#22D3EE",
   success: "#34D399",

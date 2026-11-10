@@ -44,7 +44,8 @@ export default function Payment() {
       onSuccess: () => {
         toast.success("Payment received");
         // The gate now says where to go: awaiting admin verification, or straight in for a renewal.
-        router.replace(useAuthStore.getState().gate === "verification" ? "/payment-pending" : "/");
+        if (useAuthStore.getState().gate === "verification") router.replace({ pathname: "/payment-pending", params: { celebrate: "1" } });
+        else router.replace("/");
       },
       onError: (err) => { setFailure(errorMessage(err, "We couldn't confirm your payment yet.")); setPhase("failed"); },
     });
@@ -61,7 +62,7 @@ export default function Payment() {
   if (phase === "verifying")
     return (
       <View style={{ flex: 1, backgroundColor: t.colors.background, justifyContent: "center" }}>
-        <EmptyState animation="loading" title="Confirming your payment" message="Please keep this screen open." />
+        <EmptyState animation="processing" title="Confirming your payment" message="Please keep this screen open." />
       </View>
     );
 

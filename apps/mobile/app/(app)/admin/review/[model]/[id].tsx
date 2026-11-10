@@ -1,12 +1,13 @@
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ScrollView, View } from "react-native";
+import { useState } from "react";
+import { Pressable, ScrollView, View } from "react-native";
 import { errorMessage } from "@api/errors";
 import { useDocuments } from "@api/hooks/usePeople";
 import { useTheme } from "@theme";
 import { humanize } from "@utils/format";
 import { usePreventScreenCapture } from "@utils/usePreventScreenCapture";
-import { Card, EmptyState, Header, Skeleton, Text } from "@ui";
+import { Card, EmptyState, Header, ImageViewer, Skeleton, Text } from "@ui";
 
 const MODELS = new Set(["user", "purchaser", "staff", "stockist"]);
 
@@ -19,6 +20,7 @@ export default function Review() {
   const valid = MODELS.has(model ?? "");
   const docs = useDocuments(model ?? "", id ?? "", valid);
   const entries = Object.entries(docs.data ?? {});
+  const [zoom, setZoom] = useState<{ uri: string; label: string } | null>(null);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.background }}>
@@ -29,11 +31,12 @@ export default function Review() {
         {entries.map(([k, url]) => (
           <Card key={k} variant="outline" padding={t.spacing.md}>
             <Text variant="labelSmall" color="textSecondary" style={{ marginBottom: 8 }}>{humanize(k.replace(/([A-Z])/g, " $1"))}</Text>
-            {url ? <Image source={{ uri: url }} style={{ width: "100%", height: 280, borderRadius: t.radius.md, backgroundColor: t.colors.surfaceMuted }} contentFit="contain" accessibilityLabel={humanize(k)} /> : <Text variant="bodyMedium" color="textSecondary">Not provided.</Text>}
+            {url ? <Pressable accessibilityRole="button" accessibilityLabel={`Open ${humanize(k)} to zoom`} onPress={() => setZoom({ uri: url, label: humanize(k.replace(/([A-Z])/g, " $1")) })}><Image source={{ uri: url }} style={{ width: "100%", height: 280, borderRadius: t.radius.md, backgroundColor: t.colors.surfaceMuted }} contentFit="contain" /></Pressable> : <Text variant="bodyMedium" color="textSecondary">Not provided.</Text>}
           </Card>
         ))}
         {docs.data && <Text variant="bodySmall" color="textSecondary" align="center">Links expire in 5 minutes. Viewing is recorded in the audit log.</Text>}
       </ScrollView>
+      <ImageViewer uri={zoom?.uri ?? null} label={zoom?.label} onClose={() => setZoom(null)} />
     </View>
   );
 }

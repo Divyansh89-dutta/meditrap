@@ -17,10 +17,10 @@ export function OfflineBanner() {
       exiting={FadeOutUp}
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
-      style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 999, paddingTop: insets.top + 6, paddingBottom: 8, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: t.isDark ? t.colors.warning : "#92400E" }}
+      style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 999, paddingTop: insets.top + 6, paddingBottom: 8, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: t.colors.warningFill }}
     >
-      <Icon name="cloud-offline-outline" size={16} color={t.isDark ? "#451A03" : "#fff"} />
-      <Text variant="labelLarge" style={{ color: t.isDark ? "#451A03" : "#fff" }}>You are offline. Changes will sync when you reconnect.</Text>
+      <Icon name="cloud-offline-outline" size={16} color={t.colors.onWarning} />
+      <Text variant="labelLarge" style={{ color: t.colors.onWarning }}>You are offline. Changes will sync when you reconnect.</Text>
     </Animated.View>
   );
 }

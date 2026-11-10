@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { errorMessage } from "@api/errors";
@@ -10,7 +10,16 @@ import { Button, ConfirmModal, Header, Input, Text, toast } from "@ui";
 export default function CreateDemand() {
   const t = useTheme();
   const router = useRouter();
-  const [items, setItems] = useState<EditorItem[]>([newItem()]);
+  const params = useLocalSearchParams<{ lines?: string }>();
+  const [items, setItems] = useState<EditorItem[]>(() => {
+    try {
+      const prefill = params.lines ? (JSON.parse(params.lines) as { name: string; qty: number }[]) : [];
+      const rows = prefill.filter((l) => typeof l.name === "string").slice(0, 50).map((l) => ({ ...newItem(), name: l.name, qty: Math.max(1, Number(l.qty) || 1) }));
+      return rows.length ? rows : [newItem()];
+    } catch {
+      return [newItem()]; // malformed deep link: start blank
+    }
+  });
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirm, setConfirm] = useState(false);

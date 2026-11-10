@@ -8,6 +8,8 @@ export interface CardProps {
   children: ReactNode;
   variant?: "solid" | "glass" | "outline";
   onPress?: () => void;
+  /** Long-press (e.g. open a context menu). Fires a medium haptic. */
+  onLongPress?: () => void;
   /** Position in a list: drives the staggered entrance. */
   index?: number;
   /** Disable the entrance animation (e.g. inside already-animated lists). */
@@ -21,7 +23,7 @@ export interface CardProps {
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /** Surface with a spring press (when tappable) and a fade+rise entrance. */
-export function Card({ children, variant = "solid", onPress, index = 0, animateIn = true, padding, style, accessibilityLabel, testID }: CardProps) {
+export function Card({ children, variant = "solid", onPress, onLongPress, index = 0, animateIn = true, padding, style, accessibilityLabel, testID }: CardProps) {
   const t = useTheme();
   const scale = useSharedValue(1);
   const press = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
@@ -51,6 +53,8 @@ export function Card({ children, variant = "solid", onPress, index = 0, animateI
         accessibilityLabel={accessibilityLabel}
         onPressIn={() => { scale.value = withSpring(0.98, springs.snappy); }}
         onPressOut={() => { scale.value = withSpring(1, springs.snappy); }}
+        onLongPress={onLongPress ? () => { haptic.medium(); onLongPress(); } : undefined}
+        delayLongPress={350}
         onPress={() => { haptic.selection(); onPress(); }}
         style={[base, press, style]}
       >

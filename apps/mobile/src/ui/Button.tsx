@@ -36,9 +36,8 @@ export function Button({
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const inactive = disabled || loading;
 
-  // Danger uses a darker red in light mode so white text keeps 4.5:1 contrast.
-  const dangerBg = t.isDark ? t.colors.error : "#B91C1C";
-  const dangerFg = t.isDark ? "#450A0A" : "#FFFFFF";
+  const dangerBg = t.colors.dangerFill;
+  const dangerFg = t.colors.onDanger;
   const fg =
     variant === "primary" ? t.colors.onPrimary :
     variant === "danger" ? dangerFg :

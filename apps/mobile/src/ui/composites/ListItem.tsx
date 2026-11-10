@@ -31,8 +31,8 @@ export function ListItem({ title, subtitle, leading, trailing, onPress, rightAct
   const t = useTheme();
   const ref = useRef<SwipeableMethods>(null);
 
-  const tone = (k: SwipeAction["tone"]) => (k === "success" ? t.colors.success : k === "error" ? (t.isDark ? t.colors.error : "#B91C1C") : t.colors.primaryFill);
-  const toneFg = (k: SwipeAction["tone"]) => (k === "error" && !t.isDark ? "#FFFFFF" : t.isDark ? "#04201D" : "#FFFFFF");
+  const tone = (k: SwipeAction["tone"]) => (k === "success" ? t.colors.success : k === "error" ? t.colors.dangerFill : t.colors.primaryFill);
+  const toneFg = (k: SwipeAction["tone"]) => (k === "error" ? t.colors.onDanger : t.colors.onPrimary);
 
   const row = (
     <Pressable

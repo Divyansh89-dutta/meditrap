@@ -1,12 +1,12 @@
-import { useRouter } from "expo-router";
-import { useEffect } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useLogout } from "@api/hooks/useAuth";
 import { useMe } from "@api/hooks/useUser";
 import { AuthLayout } from "@features/auth/AuthLayout";
 import { useAuthStore } from "@store/authStore";
 import { useTheme } from "@theme";
-import { Button, Card, EmptyState, Text } from "@ui";
+import { Button, Card, Celebration, EmptyState, Text } from "@ui";
 
 /** Paid, waiting for an admin to verify the account. Polls until it flips to active, then celebrates. */
 export default function PaymentPending() {
@@ -16,6 +16,10 @@ export default function PaymentPending() {
   const me = useMe({ refetchInterval: 10_000 });
   const logout = useLogout();
   const done = gate === "none";
+  const { celebrate } = useLocalSearchParams<{ celebrate?: string }>();
+  const [burst, setBurst] = useState(celebrate === "1");
+  const [doneBurst, setDoneBurst] = useState(false);
+  useEffect(() => { if (done) setDoneBurst(true); }, [done]);
 
   useEffect(() => {
     if (!done) return;
@@ -24,6 +28,9 @@ export default function PaymentPending() {
   }, [done, router]);
 
   return (
+    <>
+    <Celebration play={burst} onFinish={() => setBurst(false)} />
+    <Celebration play={doneBurst} onFinish={() => setDoneBurst(false)} />
     <AuthLayout
       title={done ? "You're in!" : "Payment received"}
       subtitle={done ? "Your account is verified" : "Awaiting admin verification"}
@@ -47,5 +54,6 @@ export default function PaymentPending() {
         )}
       </View>
     </AuthLayout>
+    </>
   );
 }
