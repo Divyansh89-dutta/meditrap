@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest --forceExit --detectOpenHandles",
     "docs:generate": "tsx scripts/generateDocs.ts",
-    "create-admin": "tsx scripts/createAdmin.ts"
+    "create-admin": "tsx scripts/createAdmin.ts",
+    "dev:mem": "tsx scripts/devServer.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

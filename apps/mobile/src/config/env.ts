@@ -7,4 +7,6 @@ if (!apiUrl && !__DEV__) {
 
 export const env = {
   apiUrl: apiUrl ?? "http://localhost:5000",
+  /** Base URL where privacy-policy.html / terms-of-service.html are hosted (store/ folder). Links are hidden when unset. */
+  legalUrl: process.env.EXPO_PUBLIC_LEGAL_URL?.replace(/\/+$/, ""),
 } as const;
