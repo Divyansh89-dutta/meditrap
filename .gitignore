@@ -11,3 +11,4 @@ coverage/
 *.swp
 ios/
 android/
+.claude/
