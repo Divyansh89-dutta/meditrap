@@ -21,6 +21,8 @@ export const chatQuery = z.object({
   /** Only messages created after this instant (cheap polling). */
   after: z.coerce.date().optional(),
   stockistId: objectId.optional(),
+  /** "desc" returns the newest messages first (what a chat screen wants for its first page). */
+  order: z.enum(["asc", "desc"]).default("asc"),
 });
 export const chatSendSchema = messageSchema.extend({ stockistId: objectId.optional() });
 

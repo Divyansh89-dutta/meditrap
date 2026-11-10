@@ -133,9 +133,9 @@ async function resolveThread(req: Request, demandId: string, stockistId: string 
 
 export async function listDemandMessages(req: Request, res: Response) {
   const { demandId } = req.params as { demandId: string };
-  const { page, limit, after, stockistId } = req.query as unknown as { page: number; limit: number; after?: Date; stockistId?: string };
+  const { page, limit, after, stockistId, order } = req.query as unknown as { page: number; limit: number; after?: Date; stockistId?: string; order: "asc" | "desc" };
   const sd = await resolveThread(req, demandId, stockistId, false);
-  const result = await paged(DemandMessage, { supplierDemandId: sd._id, ...(after && { createdAt: { $gt: after } }) }, { page, limit, sort: { createdAt: 1 } });
+  const result = await paged(DemandMessage, { supplierDemandId: sd._id, ...(after && { createdAt: { $gt: after } }) }, { page, limit, sort: { createdAt: order === "desc" ? -1 : 1 } });
   if (me(req).role !== "admin") {
     // mark the other side's messages as read by me
     await DemandMessage.updateMany({ supplierDemandId: sd._id, readBy: { $ne: me(req)._id }, senderId: { $ne: me(req)._id } }, { $addToSet: { readBy: me(req)._id } });

@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { errorMessage } from "@api/errors";
 import { useLogout } from "@api/hooks/useAuth";
@@ -15,7 +15,7 @@ import { Avatar, Badge, Button, Card, Chip, Input, Modal, Text, toast } from "@u
 
 const THEMES: { key: ThemePreference; label: string }[] = [{ key: "system", label: "System" }, { key: "light", label: "Light" }, { key: "dark", label: "Dark" }];
 
-export default function ProfileScreen() {
+export default function ProfileScreen({ extras }: { extras?: ReactNode }) {
   const t = useTheme();
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
@@ -50,6 +50,8 @@ export default function ProfileScreen() {
           </View>
         </View>
       </Card>
+
+      {extras}
 
       {subscriber && (
         <>

@@ -96,8 +96,8 @@ async function loadThread(req: Request, write: boolean) {
 
 export async function listUrgentMessages(req: Request, res: Response) {
   const doc = await loadThread(req, false);
-  const { page, limit, after } = req.query as unknown as { page: number; limit: number; after?: Date };
-  const result = await paged(UrgentRequestMessage, { requestId: doc._id, ...(after && { createdAt: { $gt: after } }) }, { page, limit, sort: { createdAt: 1 } });
+  const { page, limit, after, order } = req.query as unknown as { page: number; limit: number; after?: Date; order: "asc" | "desc" };
+  const result = await paged(UrgentRequestMessage, { requestId: doc._id, ...(after && { createdAt: { $gt: after } }) }, { page, limit, sort: { createdAt: order === "desc" ? -1 : 1 } });
   if (me(req).role !== "admin") {
     await UrgentRequestMessage.updateMany({ requestId: doc._id, readBy: { $ne: me(req)._id }, senderId: { $ne: me(req)._id } }, { $addToSet: { readBy: me(req)._id } });
   }

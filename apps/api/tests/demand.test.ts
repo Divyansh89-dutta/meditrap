@@ -103,6 +103,8 @@ describe("demand chat", () => {
     check("unrelated owner → 404", (await api("get", `${path}?stockistId=${s1._id}`, T.o2)).status === 404);
     check("admin can read, not write", (await api("get", `${path}?stockistId=${s1._id}`, T.admin)).status === 200 && (await api("post", path, T.admin, { text: "x", stockistId: String(s1._id) })).status === 403);
     check("?after= returns only newer messages", (await api("get", `${path}?after=${new Date(Date.now() + 5000).toISOString()}`, T.s1)).body.total === 0);
+    const desc = await api("get", `${path}?order=desc&limit=1`, T.s1);
+    check("order=desc returns the newest message first", desc.body.data.length === 1 && desc.body.data[0].text === "ok", desc.body.data);
     check("empty text 400", (await api("post", path, T.s1, { text: "  " })).status === 400);
   });
 });
