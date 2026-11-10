@@ -37,6 +37,20 @@ function png(size, rgba) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
 }
 
+/** Opaque RGB PNG (no alpha channel): App Store Connect rejects a 1024 icon that has one, even if fully opaque. */
+function pngRGB(size, rgba) {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(size, 0); ihdr.writeUInt32BE(size, 4);
+  ihdr[8] = 8; ihdr[9] = 2; // 8-bit RGB
+  const raw = Buffer.alloc((size * 3 + 1) * size);
+  for (let y = 0; y < size; y++) {
+    const row = y * (size * 3 + 1);
+    raw[row] = 0;
+    for (let x = 0; x < size; x++) for (let c = 0; c < 3; c++) raw[row + 1 + x * 3 + c] = rgba[(y * size + x) * 4 + c];
+  }
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
+}
+
 // ---------- signed-distance shapes (unit square coordinates, 0..1)
 const sdRound = (x, y, cx, cy, hw, hh, r) => {
   const qx = Math.abs(x - cx) - hw + r, qy = Math.abs(y - cy) - hh + r;
@@ -114,3 +128,10 @@ for (const [name, [size, shade]] of Object.entries(files)) {
   writeFileSync(resolve(out, name), png(size, render(size, shade)));
   console.log(`assets/${name} (${size}px)`);
 }
+
+// Store listing icons (placeholders): Play wants 512x512, App Store Connect 1024x1024 opaque, both unrounded.
+const storeOut = resolve(out, "../../../store/assets");
+mkdirSync(storeOut, { recursive: true });
+writeFileSync(resolve(storeOut, "play-icon-512.png"), png(512, render(512, tile(false, 1))));
+writeFileSync(resolve(storeOut, "app-store-icon-1024.png"), pngRGB(1024, render(1024, tile(false, 1))));
+console.log("store/assets/play-icon-512.png, app-store-icon-1024.png");

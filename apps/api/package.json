@@ -15,7 +15,8 @@
     "test": "NODE_OPTIONS=--experimental-vm-modules jest --forceExit --detectOpenHandles",
     "docs:generate": "tsx scripts/generateDocs.ts",
     "create-admin": "tsx scripts/createAdmin.ts",
-    "dev:mem": "tsx scripts/devServer.ts"
+    "dev:mem": "tsx scripts/devServer.ts",
+    "seed:review": "tsx scripts/seedReviewAccounts.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

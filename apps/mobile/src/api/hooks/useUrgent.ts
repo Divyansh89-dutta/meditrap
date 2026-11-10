@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "../client";
+import { recordPositiveEvent } from "@utils/reviewPrompt";
 import { queryClient } from "../queryClient";
 import type { UrgentRequest, UrgentStatus } from "../types";
 import { useInfiniteList } from "./useInfiniteList";
@@ -16,7 +17,10 @@ export const useCreateUrgent = () =>
   });
 
 const action = (verb: "accept" | "complete" | "cancel") => () =>
-  useMutation({ mutationFn: async (id: string) => (await api.patch<{ data: UrgentRequest }>(`/urgent-request/${id}/${verb}`)).data.data, onSuccess: bust });
+  useMutation({
+    mutationFn: async (id: string) => (await api.patch<{ data: UrgentRequest }>(`/urgent-request/${id}/${verb}`)).data.data,
+    onSuccess: () => { if (verb === "complete") void recordPositiveEvent(); return bust(); },
+  });
 export const useAcceptUrgent = action("accept");
 export const useCompleteUrgent = action("complete");
 export const useCancelUrgent = action("cancel");

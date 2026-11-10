@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "../client";
+import { recordPositiveEvent } from "@utils/reviewPrompt";
 import { queryClient } from "../queryClient";
 import type { Demand, DemandDetail, StockistDemandDetail, SupplierDemand, SupplierStatus } from "../types";
 import { useInfiniteList } from "./useInfiniteList";
@@ -25,5 +26,5 @@ export const useCreateDemand = () =>
 export const useSupplierStatus = () =>
   useMutation({
     mutationFn: async (v: { id: string; status: Exclude<SupplierStatus, "pending" | "sent"> }) => (await api.patch(`/demand/supplier/${v.id}/status`, { status: v.status })).data,
-    onSuccess: async () => { await bust(); await queryClient.invalidateQueries({ queryKey: ["chat"] }); },
+    onSuccess: async (_d, v) => { if (v.status === "completed") void recordPositiveEvent(); await bust(); await queryClient.invalidateQueries({ queryKey: ["chat"] }); },
   });

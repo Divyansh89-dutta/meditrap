@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy Policy — Meditrap</title>
+<meta name="description" content="Privacy Policy for the Meditrap app.">
+<style>
+:root{color-scheme:light dark;--bg:#F8FFFE;--fg:#0F172A;--muted:#64748B;--accent:#0F766E;--line:#E2E8F0}
+@media (prefers-color-scheme:dark){:root{--bg:#0B1120;--fg:#F1F5F9;--muted:#94A3B8;--accent:#2DD4BF;--line:#334155}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:46rem;margin:0 auto;padding:2rem 1.25rem 4rem}h1{font-size:1.9rem;line-height:1.2;margin:.2rem 0 .4rem}
+h2{font-size:1.2rem;margin:2.2rem 0 .5rem;padding-top:.8rem;border-top:1px solid var(--line)}p,li{margin:.5rem 0}ul{padding-left:1.25rem}
+.meta{color:var(--muted);font-size:.9rem}a{color:var(--accent)}table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{border:1px solid var(--line);padding:.5rem .6rem;text-align:left;vertical-align:top}th{background:rgba(13,148,136,.08)}
+nav{display:flex;gap:1rem;flex-wrap:wrap;font-size:.9rem;margin-bottom:1.2rem}
+</style>
+</head>
+<!--
+  DRAFT FOR LEGAL REVIEW. Every [[FILL: ...]] marker must be replaced before publishing.
+  `npm run store:check-fill` (and the release checklist) fail while any marker remains.
+  This text describes what the app does today. It is not legal advice.
+-->
+<body>
+<main>
+<nav><a href="privacy-policy.html">Privacy Policy</a><a href="terms-of-service.html">Terms of Service</a><a href="refund-policy.html">Refund &amp; Cancellation</a></nav>
+<h1>Privacy Policy</h1>
+<p class="meta">How Meditrap collects, uses and protects personal data.</p>
+
+<p>This policy explains what personal data the Meditrap app collects, why, who it is shared with, how long it is kept, and the choices you have. Meditrap is operated by [[FILL: legal entity name]], [[FILL: registered address]] (“Meditrap”, “we”, “us”). By creating an account you agree to this policy. If you do not agree, please do not use the app.</p>
+
+<h2>1. Who Meditrap is for</h2>
+<p>Meditrap is a business-to-business tool for licensed pharmacies, stockists (wholesalers), purchasers and their staff. It is for people aged 18 and over. It does not sell or deliver medicines to consumers and does not provide medical advice.</p>
+
+<h2>2. Data we collect</h2>
+<table>
+<tr><th>Category</th><th>What</th><th>When</th></tr>
+<tr><td>Account and business details</td><td>Name, business name, email address, phone number, address, drug licence number (pharmacies, stockists), role, password (stored only as a one-way hash)</td><td>Sign-up and profile edits</td></tr>
+<tr><td>Verification documents</td><td>Photo of your drug licence; photo of an identity document and a personal photo (purchasers, staff); stockist licence photo (optional)</td><td>Sign-up. Used only to verify you</td></tr>
+<tr><td>Content you create</td><td>Demand lists, urgent requests, medicines you carry, chat messages, announcements you read</td><td>While using the app</td></tr>
+<tr><td>Payment records</td><td>Plan chosen, amount, status, time, and the Razorpay order and payment reference numbers. <strong>We do not receive or store your card, UPI or bank details</strong>; they are entered with our payment processor</td><td>When you subscribe</td></tr>
+<tr><td>Device and notification data</td><td>Push-notification token and platform, so we can send you alerts</td><td>If you allow notifications</td></tr>
+<tr><td>Security logs</td><td>IP address, device/browser string, sign-in and administrative actions with timestamps</td><td>Automatically, for security and fraud prevention</td></tr>
+<tr><td>Ad engagement</td><td>Counts of views and taps on sponsored items (not tied to a profile)</td><td>When ads are shown</td></tr>
+</table>
+<p>We do <strong>not</strong> collect precise location, contacts, SMS, microphone audio or advertising identifiers, and we do not currently use third-party analytics or advertising SDKs. [[FILL: update this paragraph if analytics or crash reporting (e.g. Sentry) are added before launch]]</p>
+
+<h2>3. Why we use it</h2>
+<ul>
+<li>To create and secure your account, and to verify that pharmacies, stockists and purchasers are genuine businesses.</li>
+<li>To run the service: match demands to stockists, route urgent requests, deliver chat, show announcements.</li>
+<li>To take payment for subscriptions and keep legally required accounting records.</li>
+<li>To send service notifications (new demands, request updates). You can switch notifications off in your device settings.</li>
+<li>To prevent fraud and abuse and to comply with law.</li>
+</ul>
+<p>We process your data with your consent given at sign-up, and where the law permits for the purposes above. We do not sell personal data.</p>
+
+<h2>4. Who can see your data</h2>
+<ul>
+<li><strong>Other users:</strong> stockists you send demands to see your business name and the items you request; you see stockists’ names, contact person, phone and city. Chat messages are visible to the people in that conversation. Purchasers who accept your urgent request see its contents.</li>
+<li><strong>Meditrap administrators</strong> can view your account details and, for verification, your uploaded documents. Each document view is logged.</li>
+<li><strong>Service providers</strong> who process data on our behalf:
+  <ul>
+  <li>Razorpay — payment processing</li>
+  <li>Cloudinary — private storage of verification documents and ad media</li>
+  <li>MongoDB Atlas — database hosting ([[FILL: region]])</li>
+  <li>[[FILL: hosting provider, e.g. Render]] — application hosting ([[FILL: region]])</li>
+  <li>[[FILL: email provider]] — password-reset emails</li>
+  <li>Expo, Apple and Google — delivery of push notifications</li>
+  </ul></li>
+<li><strong>Authorities</strong>, when required by law or to protect rights and safety.</li>
+</ul>
+<p>Some providers may process data outside India. [[FILL: confirm transfer countries and safeguards]]</p>
+
+<h2>5. How long we keep it</h2>
+<ul>
+<li>Account data and documents: until you delete your account.</li>
+<li>When you delete your account (Profile → Delete my account) we remove your profile, sign-in, push tokens and uploaded documents. Orders and chats you took part in remain for the other party, with your name replaced by “Deleted user”.</li>
+<li>Payment and tax records are kept for the period the law requires ([[FILL: period, commonly up to 8 years]]). They contain references and amounts, not your card details.</li>
+<li>Security logs: [[FILL: period, e.g. 12 months]]. Backups are overwritten within [[FILL: backup window]].</li>
+</ul>
+
+<h2>6. Security</h2>
+<p>Data travels over HTTPS. Passwords are stored as salted hashes. Identity documents are stored privately and are shown only through short-lived links to authorised administrators. Access is role-based and administrative actions are logged. No system is perfectly secure; if a breach affects you we will notify you and the authorities as the law requires.</p>
+
+<h2>7. Your rights</h2>
+<p>Under India’s Digital Personal Data Protection Act, 2023 and other applicable law you can: access the data we hold about you; correct it (edit your profile in the app or ask us); have it erased (delete your account in the app, or use the web request at [[FILL: deletion URL]]); withdraw consent; nominate someone to exercise your rights; and complain. We respond within [[FILL: e.g. 30 days]].</p>
+<p><strong>Grievance Officer:</strong> [[FILL: name]], [[FILL: email]], [[FILL: postal address]]. If we do not resolve your complaint you may approach the Data Protection Board of India.</p>
+
+<h2>8. Children</h2>
+<p>Meditrap is not intended for anyone under 18 and we do not knowingly collect their data. If you believe a child has registered, contact us and we will delete the account.</p>
+
+<h2>9. Changes</h2>
+<p>We will post updates here and, for material changes, tell you in the app. The “last updated” date below shows the current version.</p>
+
+<h2>10. Contact</h2>
+<p>[[FILL: legal entity name]], [[FILL: registered address]] (“Meditrap”, “we”, “us”)<br>Email: [[FILL: privacy email]]<br>Last updated: [[FILL: date]]</p>
+
+</main>
+</body>
+</html>
