@@ -91,6 +91,8 @@ export async function applySubscription(payment: PaymentDoc, now = new Date()): 
         accountStatus: acct.verifiedAt ? "active" : "pending_admin_verification",
         isTrialActive: false,
         paymentRequired: false,
+        billingProvider: "razorpay",
+        autoRenews: false,
       },
       $unset: { pendingPlanKey: 1 },
     },

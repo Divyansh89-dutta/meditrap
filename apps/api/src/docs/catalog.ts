@@ -64,6 +64,9 @@ add("post", "/payment/create-order", P, "Create a Razorpay order (amount is deci
 add("post", "/payment/verify", P, "Verify a completed checkout", ["medical_owner", "purchaser"], { body: s.verifyPaymentSchema, gated: false, note: "The order must belong to the caller." });
 add("post", "/payment/webhook", P, "Razorpay webhook (HMAC-signed, raw body)", "public", { gated: false, note: "Called by Razorpay. Header x-razorpay-signature." });
 
+add("post", "/billing/sync", P, "Verify a store purchase/restore with RevenueCat (server-to-server) and apply it", ["medical_owner", "purchaser"], { gated: false, note: "Call after a purchase or restore in the app. The device is never trusted: the server asks RevenueCat what the user owns." });
+add("post", "/billing/revenuecat/webhook", P, "RevenueCat webhook (Authorization header)", "public", { gated: false, note: "Called by RevenueCat. Header `Authorization` must equal REVENUECAT_WEBHOOK_AUTH." });
+
 // ---------------- Demand
 const D = "Demand";
 add("post", "/demand", D, "Create a demand and distribute it to stockists", OWNER, { body: s.createDemandSchema });

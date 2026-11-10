@@ -54,6 +54,8 @@ const accessInfo = (role: Role, doc: AccountDoc) => {
     paymentStatus: a.paymentStatus,
     subscriptionPlan: a.subscriptionPlan ?? null,
     subscriptionEndDate: a.subscriptionEndDate ?? null,
+    billingProvider: a.billingProvider ?? null,
+    autoRenews: a.autoRenews ?? false,
     trial: { active: t.trialActive, endDate: t.trialEndDate, daysRemaining: t.daysRemaining },
   };
 };

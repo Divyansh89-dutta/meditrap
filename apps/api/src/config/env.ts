@@ -15,6 +15,9 @@ const schema = z
     RAZORPAY_KEY_ID: optionalInDev,
     RAZORPAY_KEY_SECRET: optionalInDev,
     RAZORPAY_WEBHOOK_SECRET: optionalInDev,
+    /** RevenueCat: webhook Authorization header value, and the secret REST key used to verify purchases server-side. */
+    REVENUECAT_WEBHOOK_AUTH: optionalInDev,
+    REVENUECAT_SECRET_KEY: optionalInDev,
     CLOUDINARY_CLOUD_NAME: optionalInDev,
     CLOUDINARY_API_KEY: optionalInDev,
     CLOUDINARY_API_SECRET: optionalInDev,
@@ -27,7 +30,7 @@ const schema = z
   .superRefine((v, ctx) => {
     if (v.NODE_ENV !== "production") return;
     const required = [
-      "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET",
+      "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET", "REVENUECAT_WEBHOOK_AUTH", "REVENUECAT_SECRET_KEY",
       "CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET",
       "SMTP_HOST", "SMTP_USER", "SMTP_PASS",
     ] as const;

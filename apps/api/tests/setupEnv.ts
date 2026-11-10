@@ -7,6 +7,8 @@ Object.assign(process.env, {
   RAZORPAY_KEY_ID: "rzp_test_key",
   RAZORPAY_KEY_SECRET: "rzp_secret_test",
   RAZORPAY_WEBHOOK_SECRET: "wh_secret_test",
+  REVENUECAT_WEBHOOK_AUTH: "Bearer rc_webhook_test",
+  REVENUECAT_SECRET_KEY: "sk_rc_test",
   CLOUDINARY_CLOUD_NAME: "demo",
   CLOUDINARY_API_KEY: "key",
   CLOUDINARY_API_SECRET: "secret",

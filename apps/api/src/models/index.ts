@@ -17,3 +17,4 @@ export * from "./EventLog.js";
 export * from "./AdminAudit.js";
 export * from "./PurchaseCardRequest.js";
 export * from "./RefreshToken.js";
+export * from "./BillingEvent.js";

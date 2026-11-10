@@ -6,6 +6,7 @@ import admin from "./admin.js";
 import ads from "./ads.js";
 import announcements from "./announcements.js";
 import auth from "./auth.js";
+import billing from "./billing.js";
 import company from "./company.js";
 import demand from "./demand.js";
 import medicine from "./medicine.js";
@@ -25,6 +26,7 @@ apiRouter.use("/auth", auth);
 
 // 2. Authenticated only: reachable while unpaid / pending verification so the user can pay, see status, or delete their account.
 apiRouter.use("/user", authenticate, user);
+apiRouter.use("/billing", authenticate, billing);
 apiRouter.use("/payment", authenticate, payment); // POST /payment/webhook is mounted separately in app.ts, before the JSON parser
 
 // 3. Everything else: authenticate FIRST, then the subscription gate (req.user exists by then).

@@ -12,11 +12,15 @@ export const PAYMENT_TRANSITIONS: Record<PaymentState, readonly PaymentState[]> 
   refunded: [],
 };
 
+export const PAYMENT_PROVIDERS = ["razorpay", "app_store", "play_store"] as const;
+
 export interface IPayment {
   _id: Types.ObjectId;
   userId: Types.ObjectId;
   userModel: "User" | "Purchaser";
+  /** Razorpay: the order id. Store purchases: `rc_<store transaction id>`. Unique either way. */
   orderId: string;
+  provider: (typeof PAYMENT_PROVIDERS)[number];
   paymentId?: string;
   /** Paise. */
   amount: number;
@@ -38,6 +42,7 @@ const paymentSchema = new Schema<IPayment>(
     userId: { type: Schema.Types.ObjectId, required: true, refPath: "userModel" },
     userModel: { type: String, enum: ["User", "Purchaser"], required: true },
     orderId: { type: String, required: true, unique: true },
+    provider: { type: String, enum: PAYMENT_PROVIDERS, default: "razorpay", index: true },
     paymentId: { type: String, index: true, sparse: true },
     amount: { type: Number, required: true, min: 1 },
     currency: { type: String, default: "INR" },

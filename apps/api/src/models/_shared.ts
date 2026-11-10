@@ -4,6 +4,8 @@ export const ACCOUNT_STATUS = ["pending_payment", "pending_admin_verification", 
 export const PAYMENT_STATUS = ["unpaid", "paid", "failed"] as const;
 export const SUBSCRIPTION_PLAN_VALUES = ["monthly", "quarterly", "yearly"] as const;
 
+export const BILLING_PROVIDERS = ["razorpay", "app_store", "play_store"] as const;
+export type BillingProvider = (typeof BILLING_PROVIDERS)[number];
 export type AccountStatus = (typeof ACCOUNT_STATUS)[number];
 export type AccountPaymentStatus = (typeof PAYMENT_STATUS)[number];
 
@@ -17,6 +19,12 @@ export interface ISubscription {
   paidAt?: Date | null;
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
+  /** Who the current subscription time came from; drives "Manage in the App Store/Google Play" in the app. */
+  billingProvider?: BillingProvider | null;
+  /** Store subscriptions auto-renew until cancelled in the store. Razorpay plans never do. */
+  autoRenews?: boolean;
+  /** Timestamp of the last store billing event applied (ignores out-of-order deliveries). */
+  billingEventAt?: Date;
   pendingPlanKey?: string;
   verifiedAt?: Date;
   verifiedBy?: Types.ObjectId;
@@ -42,6 +50,9 @@ export const subscriptionFields = {
   paidAt: { type: Date, default: null },
   razorpayOrderId: { type: String, trim: true, index: true, sparse: true },
   razorpayPaymentId: { type: String, trim: true },
+  billingProvider: { type: String, enum: [...BILLING_PROVIDERS, null], default: null },
+  autoRenews: { type: Boolean, default: false },
+  billingEventAt: Date,
   pendingPlanKey: { type: String, trim: true },
   verifiedAt: Date,
   verifiedBy: { type: Schema.Types.ObjectId, ref: "User" },

@@ -10,6 +10,7 @@ import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
 import { noSqlGuard } from "./middlewares/noSqlGuard.js";
 import { requestLogger } from "./middlewares/requestLogger.js";
 import { apiRouter } from "./routes/index.js";
+import { billingWebhookRouter } from "./routes/billing.js";
 import { webhookRouter } from "./routes/payment.js";
 
 /** Builds the Express app (no listening, no DB connection) so tests can mount it directly. */
@@ -45,6 +46,7 @@ export function createApp(): Express {
   app.use(hpp());
   app.use(noSqlGuard);
 
+  app.use("/api/billing/revenuecat", billingWebhookRouter); // header-authenticated, needs parsed JSON, skips the IP limiter
   app.use("/api", apiRouter);
   app.use(notFoundHandler);
   app.use(errorHandler);
