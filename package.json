@@ -1,0 +1,11 @@
+{
+  "name": "meditrap-v2",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["apps/api", "apps/mobile"],
+  "scripts": {
+    "api": "npm run dev -w apps/api",
+    "mobile": "npm run start -w apps/mobile",
+    "test": "npm test -w apps/api"
+  }
+}
