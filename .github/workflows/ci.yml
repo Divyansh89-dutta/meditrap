@@ -16,6 +16,17 @@ permissions:
   contents: read
 
 jobs:
+  # PRs only: branch names follow <type>/<short-description> (scripts/check-branch-naming.sh).
+  branch-name:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check branch name
+        env:
+          HEAD_REF: ${{ github.head_ref }} # via env: branch names are user-controlled text
+        run: scripts/check-branch-naming.sh "$HEAD_REF"
+
   # Cheapest checks first: fail fast before spending minutes on tests.
   lint-and-typecheck:
     runs-on: ubuntu-latest
@@ -44,10 +55,16 @@ jobs:
         with:
           path: ~/.cache/mongodb-binaries
           key: mongod-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - run: npm test
+      - run: npm test -- --coverage # fails if coverage drops below the thresholds in apps/api/jest.config.js
         env:
           # Tests set their own secrets (apps/api/tests/setupEnv.ts) and use an in-memory MongoDB: no external services.
           NODE_ENV: test
+      - uses: actions/upload-artifact@v4
+        if: always() # a coverage report is most useful when the run failed
+        with:
+          name: api-coverage
+          path: apps/api/coverage/
+          retention-days: 7
 
   build-api:
     runs-on: ubuntu-latest

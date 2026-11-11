@@ -2,6 +2,7 @@ import type { Express } from "express";
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import request from "supertest";
+import { ensureIndexes } from "../src/config/db.js";
 import * as M from "../src/models/index.js";
 import { hashPassword } from "../src/utils/password.js";
 
@@ -15,6 +16,7 @@ let mongod: MongoMemoryServer | undefined;
 export async function startDb() {
   mongod = await MongoMemoryServer.create();
   await mongoose.connect(mongod.getUri());
+  await ensureIndexes(); // unique indexes act as locks; they must exist before the first test runs
 }
 export async function stopDb() {
   await mongoose.disconnect();

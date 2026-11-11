@@ -18,4 +18,11 @@ export async function connectDB(retries = 5, baseDelayMs = 1000): Promise<typeof
   }
 }
 
+/**
+ * Waits for every model's indexes to exist. Several rules rely on unique indexes as locks (payment order ids, webhook
+ * event ids, ...), and Mongoose builds them in the background, so without this the first requests after a cold start
+ * could slip past a lock that is not there yet. Unlike syncIndexes(), this never drops anything.
+ */
+export const ensureIndexes = () => Promise.all(Object.values(mongoose.models).map((m) => m.init())).then(() => undefined);
+
 export const disconnectDB = () => mongoose.disconnect();

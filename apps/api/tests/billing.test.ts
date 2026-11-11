@@ -76,7 +76,7 @@ describe("purchases", () => {
     const { u, uid } = await owner("dup@x.com");
     const e = ev({ app_user_id: uid, transaction_id: "tx_dup" });
     const first = await hook(e), second = await hook(e);
-    check("granted then duplicate", first.body.result === "granted" && second.body.result === "duplicate");
+    check("granted then duplicate", first.body.result === "granted" && second.body.result === "duplicate", [first.body, second.body]);
     check("one Payment", (await M.Payment.countDocuments({ userId: u._id })) === 1);
   });
 

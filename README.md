@@ -78,4 +78,4 @@ Verified: API build + 138 tests, mobile typecheck/lint/`expo-doctor`, iOS/Androi
 
 ## Contributing
 
-Branch off `main`, keep changes small, run `npm run check` before pushing, add a test for any bug fix, and never commit secrets (`.env` is git-ignored). If you add a route, add it to `apps/api/src/docs/catalog.ts` and run `npm run docs:generate`; a test fails when they drift.
+Branch off `main` as `<type>/<short-description>` (`feat/websocket-chat`, `fix/rate-limiter-bypass`; types: feat, fix, docs, refactor, test, chore, release). Commit subjects are conventional: `feat(chat): add real-time messaging` (types: feat fix docs style refactor test chore perf ci build revert, max 72 chars). Git hooks (installed by `npm install`) enforce this and type-check/lint the staged files; CI re-checks the branch name on PRs and fails if API test coverage drops below the floor in `apps/api/jest.config.js`. Keep changes small, run `npm run check` before pushing, add a test for any bug fix, and never commit secrets (`.env` is git-ignored). If you add a route, add it to `apps/api/src/docs/catalog.ts` and run `npm run docs:generate`; a test fails when they drift.

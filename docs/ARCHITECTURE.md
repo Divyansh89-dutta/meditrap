@@ -142,6 +142,8 @@ The API validates env at boot (zod) and refuses to start in production if a requ
 | `eas-build.yml` | manual | `eas build` for a chosen platform and profile |
 | `eas-update.yml` | manual | OTA update. **Not usable until `expo-updates` is added and configured** (see the file header) |
 
+Quality gates: Husky hooks run `lint-staged` before each commit (type-check of any workspace with staged TypeScript, ESLint `--fix` on staged mobile files) and validate the commit subject; PR branch names are checked in CI. `npm test -- --coverage` enforces a coverage floor (60% branches, 70% functions/lines/statements; actual is about 74% / 92% / 94% / 90%).
+
 Repository secrets: `RENDER_DEPLOY_HOOK` (Render service > Settings > Deploy Hook), `EXPO_TOKEN` (expo.dev > Access tokens). Dependabot opens at most 5 weekly PRs per ecosystem (npm, GitHub Actions); Expo, React and React Native bumps are held back because they must move together (`npx expo install --fix`).
 
 ## Not built (by design, for later)

@@ -101,15 +101,15 @@ describe("per-user tiered rate limiting", () => {
 
 describe("MongoRateLimitStore (shared store used in production)", () => {
   it("counts atomically, isolates prefixes, resets after the window, TTL index is created", async () => {
-    const s = new MongoRateLimitStore("t1", 300);
-    const other = new MongoRateLimitStore("t2", 300);
+    const s = new MongoRateLimitStore("t1", 1500);
+    const other = new MongoRateLimitStore("t2", 1500);
     const k = uid();
     const hits = await Promise.all([s.increment(k), s.increment(k), s.increment(k)]);
     check("3 concurrent hits count to 3 (no lost updates)", Math.max(...hits.map((h) => h.totalHits)) === 3, hits);
     check("prefix isolates limiters", (await other.increment(k)).totalHits === 1);
     await s.decrement(k);
     check("decrement", (await s.increment(k)).totalHits === 3);
-    await new Promise((r) => setTimeout(r, 350));
+    await new Promise((r) => setTimeout(r, 1600));
     const r = await s.increment(k);
     check("window expired → restarts at 1 with a new reset time", r.totalHits === 1 && r.resetTime!.getTime() > Date.now(), r);
     await s.resetKey(k);

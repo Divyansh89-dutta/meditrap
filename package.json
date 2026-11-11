@@ -17,6 +17,11 @@
     "lint": "npm run lint -w apps/mobile",
     "build": "npm run build -w apps/api",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
-    "docs:generate": "npm run docs:generate -w apps/api"
+    "docs:generate": "npm run docs:generate -w apps/api",
+    "prepare": "husky || true"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^16.4.0"
   }
 }
