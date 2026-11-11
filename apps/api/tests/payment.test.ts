@@ -186,8 +186,10 @@ describe("renewals and expired trials", () => {
   });
 
   it("audit trail and no secrets stored", async () => {
-    await new Promise((r) => setTimeout(r, 300));
-    check("events logged", (await M.EventLog.countDocuments({ event: "payment_initiated" })) >= 6 && (await M.EventLog.countDocuments({ event: "payment_verified_webhook" })) >= 3);
+    // Events are fire-and-forget (poll, no fixed sleep). Where client-verify and webhook race, the winner logs the event, so count either kind.
+    const logged = async () => (await M.EventLog.countDocuments({ event: "payment_initiated" })) >= 6 && (await M.EventLog.countDocuments({ event: { $in: ["payment_verified_webhook", "payment_verified_signature"] } })) >= 3;
+    for (let i = 0; i < 40 && !(await logged()); i++) await new Promise((r) => setTimeout(r, 100));
+    check("events logged", await logged());
     check("every captured payment has verifiedAt", (await M.Payment.countDocuments({ status: "captured", verifiedAt: null })) === 0);
     check("key secret never persisted", !JSON.stringify(await M.Payment.find().lean()).includes(KEY_SECRET));
   });
