@@ -17,7 +17,7 @@ nav{display:flex;gap:1rem;flex-wrap:wrap;font-size:.9rem;margin-bottom:1.2rem}
 </style>
 </head>
 <!--
-  DRAFT FOR LEGAL REVIEW. Every [[FILL: ...]] marker must be replaced before publishing.
+  DRAFT FOR LEGAL REVIEW.
   `npm run store:check-fill` (and the release checklist) fail while any marker remains.
   This text describes what the app does today. It is not legal advice.
 -->
@@ -27,7 +27,7 @@ nav{display:flex;gap:1rem;flex-wrap:wrap;font-size:.9rem;margin-bottom:1.2rem}
 <h1>Privacy Policy</h1>
 <p class="meta">How Meditrap collects, uses and protects personal data.</p>
 
-<p>This policy explains what personal data the Meditrap app collects, why, who it is shared with, how long it is kept, and the choices you have. Meditrap is operated by [[FILL: legal entity name]], [[FILL: registered address]] (“Meditrap”, “we”, “us”). By creating an account you agree to this policy. If you do not agree, please do not use the app.</p>
+<p>This policy explains what personal data the Meditrap app collects, why, who it is shared with, how long it is kept, and the choices you have. Meditrap is operated by Luvox Pvt Ltd, A-105, Pradhan Urban Live, Dana Pani Road, Bhopal, Madhya Pradesh 462039, India (“Meditrap”, “we”, “us”). By creating an account you agree to this policy. If you do not agree, please do not use the app.</p>
 
 <h2>1. Who Meditrap is for</h2>
 <p>Meditrap is a business-to-business tool for licensed pharmacies, stockists (wholesalers), purchasers and their staff. It is for people aged 18 and over. It does not sell or deliver medicines to consumers and does not provide medical advice.</p>
@@ -44,7 +44,7 @@ nav{display:flex;gap:1rem;flex-wrap:wrap;font-size:.9rem;margin-bottom:1.2rem}
 <tr><td>Security logs</td><td>IP address, device/browser string, sign-in and administrative actions with timestamps</td><td>Automatically, for security and fraud prevention</td></tr>
 <tr><td>Ad engagement</td><td>Counts of views and taps on sponsored items (not tied to a profile)</td><td>When ads are shown</td></tr>
 </table>
-<p>We do <strong>not</strong> collect precise location, contacts, SMS, microphone audio or advertising identifiers, and we do not use advertising SDKs. If product analytics (Mixpanel) is enabled, we record in-app actions (for example signing in, creating a demand, searching the medicine catalogue) against a pseudonymous account id, your role and your plan, never your name, phone number, address or ID numbers. If crash reporting (Sentry) is enabled, crash and error reports include your account id, email and role. [[FILL: confirm which of analytics and crash reporting you are shipping, delete the sentences that do not apply, and keep the stores' data-safety forms consistent]]</p>
+<p>We do <strong>not</strong> collect precise location, contacts, SMS, microphone audio or advertising identifiers, and we do not use advertising SDKs. Product analytics (Mixpanel) records in-app actions (for example signing in, creating a demand, searching the medicine catalogue) against a pseudonymous account id, your role and your plan, never your name, phone number, address or ID numbers. Crash reporting (Sentry) records crash and error reports including your account id, email and role to help us fix bugs quickly.</p>
 
 <h2>3. Why we use it</h2>
 <ul>
@@ -66,29 +66,29 @@ nav{display:flex;gap:1rem;flex-wrap:wrap;font-size:.9rem;margin-bottom:1.2rem}
   <li>RevenueCat — subscription management (receives your account id, store purchase and renewal data)</li>
   <li>Razorpay — payment processing for direct purchases</li>
   <li>Cloudinary — private storage of verification documents and ad media</li>
-  <li>MongoDB Atlas — database hosting ([[FILL: region]])</li>
-  <li>[[FILL: hosting provider, e.g. Render]] — application hosting ([[FILL: region]])</li>
-  <li>[[FILL: email provider]] — password-reset emails</li>
+  <li>MongoDB Atlas — database hosting (Mumbai, ap-south-1)</li>
+  <li>Render — application hosting (Oregon, US)</li>
+  <li>Gmail SMTP (Google) — password-reset emails</li>
   <li>Expo, Apple and Google — delivery of push notifications</li>
   </ul></li>
 <li><strong>Authorities</strong>, when required by law or to protect rights and safety.</li>
 </ul>
-<p>Some providers may process data outside India. [[FILL: confirm transfer countries and safeguards]]</p>
+<p>Some providers may process data outside India. Some service providers (Render, Cloudinary) process data in the United States. Data is protected under their standard data-processing agreements. We use HTTPS for all transfers.</p>
 
 <h2>5. How long we keep it</h2>
 <ul>
 <li>Account data and documents: until you delete your account.</li>
 <li>When you delete your account (Profile → Delete my account) we remove your profile, sign-in, push tokens and uploaded documents. Orders and chats you took part in remain for the other party, with your name replaced by “Deleted user”.</li>
-<li>Payment and tax records are kept for the period the law requires ([[FILL: period, commonly up to 8 years]]). They contain references and amounts, not your card details.</li>
-<li>Security logs: [[FILL: period, e.g. 12 months]]. Backups are overwritten within [[FILL: backup window]].</li>
+<li>Payment and tax records are kept for the period the law requires (8 years, as required under the Income Tax Act and GST rules). They contain references and amounts, not your card details.</li>
+<li>Security logs: 12 months. Backups are overwritten within 7 days.</li>
 </ul>
 
 <h2>6. Security</h2>
 <p>Data travels over HTTPS. Passwords are stored as salted hashes. Identity documents are stored privately and are shown only through short-lived links to authorised administrators. Access is role-based and administrative actions are logged. No system is perfectly secure; if a breach affects you we will notify you and the authorities as the law requires.</p>
 
 <h2>7. Your rights</h2>
-<p>Under India’s Digital Personal Data Protection Act, 2023 and other applicable law you can: access the data we hold about you; correct it (edit your profile in the app or ask us); have it erased (delete your account in the app, or use the web request at [[FILL: deletion URL]]); withdraw consent; nominate someone to exercise your rights; and complain. We respond within [[FILL: e.g. 30 days]].</p>
-<p><strong>Grievance Officer:</strong> [[FILL: name]], [[FILL: email]], [[FILL: postal address]]. If we do not resolve your complaint you may approach the Data Protection Board of India.</p>
+<p>Under India’s Digital Personal Data Protection Act, 2023 and other applicable law you can: access the data we hold about you; correct it (edit your profile in the app or ask us); have it erased (delete your account in the app, or use the web request at https://medi-trap.com/delete-account); withdraw consent; nominate someone to exercise your rights; and complain. We respond within 30 days.</p>
+<p><strong>Grievance Officer:</strong> Divyansh Dutta Roy, luvoxpvtltd@gmail.com, A-105, Pradhan Urban Live, Dana Pani Road, Bhopal, Madhya Pradesh 462039, India. If we do not resolve your complaint you may approach the Data Protection Board of India.</p>
 
 <h2>8. Children</h2>
 <p>Meditrap is not intended for anyone under 18 and we do not knowingly collect their data. If you believe a child has registered, contact us and we will delete the account.</p>
@@ -97,7 +97,7 @@ nav{display:flex;gap:1rem;flex-wrap:wrap;font-size:.9rem;margin-bottom:1.2rem}
 <p>We will post updates here and, for material changes, tell you in the app. The “last updated” date below shows the current version.</p>
 
 <h2>10. Contact</h2>
-<p>[[FILL: legal entity name]], [[FILL: registered address]] (“Meditrap”, “we”, “us”)<br>Email: [[FILL: privacy email]]<br>Last updated: [[FILL: date]]</p>
+<p>Luvox Pvt Ltd, A-105, Pradhan Urban Live, Dana Pani Road, Bhopal, Madhya Pradesh 462039, India (“Meditrap”, “we”, “us”)<br>Email: luvoxpvtltd@gmail.com<br>Last updated: 2026-11-11</p>
 
 </main>
 </body>

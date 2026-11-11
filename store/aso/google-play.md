@@ -41,12 +41,12 @@ IMPORTANT
 Meditrap is a business-to-business tool for licensed pharmacies and their suppliers. It does not sell or deliver medicines to consumers, does not provide medical advice, and does not process prescriptions. Orders, pricing and delivery are agreed directly between pharmacies and their suppliers.
 
 SUPPORT
-Questions or feedback? Write to [[FILL: support email]].
+Questions or feedback? Write to luvoxpvtltd@gmail.com.
 ---
 
 - **Category:** Medical (primary). Secondary (Play allows one category): choose **Medical**; use **Business** only if Medical triggers extra health-app declarations you cannot meet.
 - **Tags (pick up to 5 in Play Console):** Pharmacy, Medical, Business, Wholesale, Supplier
-- **Contact email:** [[FILL: support email]]  ·  **Website:** [[FILL: website]]  ·  **Privacy policy URL:** [[FILL: https://…/privacy-policy.html]]
+- **Contact email:** luvoxpvtltd@gmail.com  ·  **Website:** https://medi-trap.com  ·  **Privacy policy URL:** https://medi-trap.com/privacy-policy.html
 - **Content rating:** complete the IARC questionnaire honestly: no user-generated public content (chat is private between business users), no purchases of physical goods inside the app, no gambling. Expect a low rating (3+/Everyone).
 - **Target audience:** 18+ (business users). Not designed for children.
 - **Health apps declaration:** declare as "medical / healthcare business tool", not a diagnostic or prescribing app.
@@ -107,7 +107,7 @@ Meditrap लाइसेंस प्राप्त फार्मेसी �
 Meditrap लाइसेंस प्राप्त फार्मेसी और उनके सप्लायर के बीच का बिज़नेस टूल है। यह आम ग्राहकों को दवा न बेचता है, न पहुँचाता है, चिकित्सा सलाह नहीं देता और प्रिस्क्रिप्शन प्रोसेस नहीं करता। ऑर्डर, दाम और डिलीवरी फार्मेसी और सप्लायर आपस में तय करते हैं।
 
 सहायता
-सवाल या सुझाव? [[FILL: support email]] पर लिखें।
+सवाल या सुझाव? luvoxpvtltd@gmail.com पर लिखें।
 ---
 
 ### Screenshot captions (hi-IN)

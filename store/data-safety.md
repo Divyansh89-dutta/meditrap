@@ -9,7 +9,7 @@ Answers reflect what the app and API do **today**. Re-check every row if you add
 |---|---|
 | Does the app collect or share user data? | Collects: **Yes**. Shares with third parties: **No** (see note 1) |
 | Is all data encrypted in transit? | **Yes** (HTTPS only; HTTP is refused) |
-| Can users request data deletion? | **Yes**: in-app (Profile → Delete my account) **and** a web URL ([[FILL: deletion URL]]) |
+| Can users request data deletion? | **Yes**: in-app (Profile → Delete my account) **and** a web URL (https://medi-trap.com/delete-account) |
 | Follows Families policy? | No (18+ audience) |
 
 **Data types**

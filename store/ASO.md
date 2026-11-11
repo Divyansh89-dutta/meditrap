@@ -105,7 +105,7 @@ Capture on a clean seeded account (`npm run dev:mem -w apps/api` gives realistic
 - **Listing/paywall rules:** Apple wants renewal terms, price, Restore purchases and Terms/Privacy links on the paywall and in the description (done). Do not mention Razorpay or external payment in the iOS app or listing.
 
 ### Other compliance points
-- **Account deletion:** in-app flow exists (required by both stores). Cancelling a store subscription is separate: tell users in the deletion dialog to cancel in the store (open item below). Google Play also needs a public **web** deletion URL: [[FILL: deletion URL]].
+- **Account deletion:** in-app flow exists (required by both stores). Cancelling a store subscription is separate: tell users in the deletion dialog to cancel in the store (open item below). Google Play also needs a public **web** deletion URL: https://medi-trap.com/delete-account.
 - **Pharmacy-related policy:** state "B2B, no consumer sales, no medical advice" in metadata (done). Don't enable any feature that sells prescription drugs to the public.
 - **Ads:** sponsored content is labelled "Sponsored"; no third-party ad SDKs.
 - **Children:** 18+ audience; no child-directed features.

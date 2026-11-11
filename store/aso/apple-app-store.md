@@ -13,8 +13,8 @@ Primary locale: **English (India)**. Add **Hindi** as a second localization.
 - **Promotional text (≤170):** `Send one list and reach every stockist that carries your medicines. Start your 90-day free trial today. No card needed.`
 - **Category:** Primary **Medical**, Secondary **Business**
 - **Age rating:** answer the questionnaire honestly; no medical advice, no user-generated public content, no unrestricted web access. Expect 4+ (set 17+ only if you decide to treat pharma content as "Medical/Treatment Information" in the questionnaire; Apple decides).
-- **Support URL:** [[FILL: support URL]]  ·  **Marketing URL:** [[FILL: website]]  ·  **Privacy Policy URL:** [[FILL: https://…/privacy-policy.html]]
-- **Copyright:** [[FILL: © year company name]]
+- **Support URL:** https://medi-trap.com/support  ·  **Marketing URL:** https://medi-trap.com  ·  **Privacy Policy URL:** https://medi-trap.com/privacy-policy.html
+- **Copyright:** © 2026 Luvox Pvt Ltd
 
 **Description (≤4000)**
 
@@ -46,7 +46,7 @@ TRUST AND PRIVACY
 PRICING
 Pharmacies and purchasers start with a 90-day free trial. No card is needed. Afterwards, choose a 1-month, 3-month or 12-month auto-renewing subscription; the price is shown before you buy. Payment is charged to your Apple ID at confirmation. Subscriptions renew automatically unless cancelled at least 24 hours before the end of the current period. Manage or cancel in your Apple ID account settings. Stockists and staff use Meditrap free of charge.
 
-Terms of Use: [[FILL: terms URL]]  ·  Privacy Policy: [[FILL: privacy URL]]
+Terms of Use: https://medi-trap.com/terms-of-service.html  ·  Privacy Policy: https://medi-trap.com/privacy-policy.html
 
 IMPORTANT
 Meditrap is a business-to-business tool for licensed pharmacies and their suppliers. It does not sell or deliver medicines to consumers, does not provide medical advice, and does not process prescriptions.
