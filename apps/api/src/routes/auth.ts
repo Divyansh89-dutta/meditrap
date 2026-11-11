@@ -3,6 +3,7 @@ import * as c from "../controllers/authController.js";
 import { authenticate } from "../middlewares/authenticate.js";
 import { authorize } from "../middlewares/authorize.js";
 import { publicLimiter, generalLimiter, refreshLimiter } from "../middlewares/rateLimiter.js";
+import { optimizeUpload } from "../middlewares/optimizeUpload.js";
 import { cleanupUploads, handleUploadError, imageUpload, validateUploadedFiles } from "../middlewares/upload.js";
 import { validateBody, validateQuery, validateParams } from "../middlewares/validate.js";
 import * as s from "../validators/schemas.js";
@@ -17,6 +18,7 @@ const multipart = (fields: string[], schema: Parameters<typeof validateBody>[0],
     imageUpload.fields(fields.map((name) => ({ name, maxCount: 1 }))),
     handleUploadError,
     validateUploadedFiles,
+    optimizeUpload,
     validateBody(schema),
     handler,
   ] as const;
