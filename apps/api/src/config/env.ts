@@ -26,6 +26,8 @@ const schema = z
     SMTP_USER: optionalInDev,
     SMTP_PASS: optionalInDev,
     FRONTEND_URL: z.string().default(""),
+    /** Crash reporting. Unset = Sentry fully off. */
+    SENTRY_DSN: optionalInDev,
   })
   .superRefine((v, ctx) => {
     if (v.NODE_ENV !== "production") return;

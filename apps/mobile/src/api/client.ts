@@ -82,6 +82,8 @@ api.interceptors.response.use(
     } else if (status === 403 && code && GATE_CODES[code]) {
       useAuthStore.getState().setGate(GATE_CODES[code]); // the router reacts and opens the payment/verification screen
     }
-    throw normalize(error);
+    const err = normalize(error);
+    err.reportToSentry();
+    throw err;
   },
 );

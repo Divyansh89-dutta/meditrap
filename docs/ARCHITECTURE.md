@@ -115,6 +115,7 @@ Copy `apps/api/.env.example` to `apps/api/.env`.
 | `REVENUECAT_SECRET_KEY`, `REVENUECAT_WEBHOOK_AUTH` | prod | store billing |
 | `CLOUDINARY_*` | prod | document uploads |
 | `SMTP_*` | prod | reset mail; in dev the mail text is logged instead |
+| `SENTRY_DSN` | optional | crash reporting; unset = off |
 
 The API validates env at boot (zod) and refuses to start in production if a required value is missing. Mobile: `apps/mobile/.env.example` (`EXPO_PUBLIC_API_URL`, RevenueCat public keys).
 

@@ -1,6 +1,7 @@
 import {
   Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, useFonts,
 } from "@expo-google-fonts/inter";
+import * as Sentry from "@sentry/react-native";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -13,6 +14,7 @@ import { OfflineBanner } from "@features/network/OfflineBanner";
 import { useAuthStore } from "@store/authStore";
 import { ThemeProvider, useTheme } from "@theme";
 import { ToastHost } from "@ui";
+import "@utils/sentry"; // initialises Sentry (no-op without a DSN)
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -33,10 +35,13 @@ function RootStack() {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
   const status = useAuthStore((s) => s.status);
+  const user = useAuthStore((s) => s.user);
+  const role = useAuthStore((s) => s.role);
 
+  useEffect(() => { Sentry.setUser(user ? { id: user._id, email: user.email, role: role ?? undefined } : null); }, [user, role]);
   useEffect(() => { void bootstrapSession(); }, []);
 
   const ready = (fontsLoaded || !!fontError) && status !== "hydrating"; // a font failure must not brick the app
@@ -57,3 +62,5 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+
+export default Sentry.wrap(RootLayout);

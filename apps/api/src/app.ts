@@ -3,6 +3,7 @@ import express, { type Express } from "express";
 import helmet from "helmet";
 import hpp from "hpp";
 import mongoose from "mongoose";
+import * as Sentry from "@sentry/node";
 import swaggerUi from "swagger-ui-express";
 import { env, isProd } from "./config/env.js";
 import { openApiDocument } from "./docs/openapi.js";
@@ -49,6 +50,7 @@ export function createApp(): Express {
   app.use("/api/billing/revenuecat", billingWebhookRouter); // header-authenticated, needs parsed JSON, skips the IP limiter
   app.use("/api", apiRouter);
   app.use(notFoundHandler);
+  if (env.SENTRY_DSN) Sentry.setupExpressErrorHandler(app); // before errorHandler: sees the raw error (5xx only)
   app.use(errorHandler);
   return app;
 }

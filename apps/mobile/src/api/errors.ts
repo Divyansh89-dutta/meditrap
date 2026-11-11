@@ -1,3 +1,5 @@
+import * as Sentry from "@sentry/react-native";
+
 export interface ApiErrorBody {
   success?: false;
   message?: string;
@@ -16,6 +18,11 @@ export class ApiError extends Error {
   ) {
     super(message);
     this.name = "ApiError";
+  }
+  /** Only unexpected failures go to Sentry: 5xx as exceptions, network drops as breadcrumbs. 4xx are normal flow. */
+  reportToSentry() {
+    if (this.status >= 500) Sentry.captureException(this);
+    else if (this.status === 0) Sentry.addBreadcrumb({ category: "network", level: "warning", message: this.code });
   }
   get fieldErrors(): Record<string, string> {
     return Object.fromEntries((this.data.errors ?? []).map((e) => [e.field, e.message]));

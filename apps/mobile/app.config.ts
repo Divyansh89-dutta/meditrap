@@ -51,6 +51,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   web: { bundler: "metro", output: "single", favicon: "./assets/favicon.png" },
   plugins: [
     "expo-router",
+    // TODO: replace with your Sentry org/project slugs (the plugin uploads source maps at EAS build time; set SENTRY_AUTH_TOKEN as an EAS secret).
+    ["@sentry/react-native/expo", { organization: "meditrap", project: "meditrap-mobile" }],
     "expo-secure-store",
     "expo-font",
     [
