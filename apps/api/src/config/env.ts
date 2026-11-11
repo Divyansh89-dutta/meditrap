@@ -1,7 +1,8 @@
 import "dotenv/config";
 import { z } from "zod";
 
-const optionalInDev = z.string().min(1).optional();
+/** `KEY=` (copied from .env.example, or a blank value on the host) means "not set", not "invalid". */
+const optionalInDev = z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional());
 
 const schema = z
   .object({
@@ -26,6 +27,8 @@ const schema = z
     SMTP_USER: optionalInDev,
     SMTP_PASS: optionalInDev,
     FRONTEND_URL: z.string().default(""),
+    /** This API's own public base URL (https://…, no trailing slash). The password-reset email links to `<PUBLIC_URL>/reset-password`. */
+    PUBLIC_URL: optionalInDev,
     /** Crash reporting. Unset = Sentry fully off. */
     SENTRY_DSN: optionalInDev,
     /** Expo push: only needed if you enabled "Enhanced Security for Push Notifications" in your Expo account. */
@@ -36,20 +39,24 @@ const schema = z
     const required = [
       "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET", "REVENUECAT_WEBHOOK_AUTH", "REVENUECAT_SECRET_KEY",
       "CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET",
-      "SMTP_HOST", "SMTP_USER", "SMTP_PASS",
+      "SMTP_HOST", "SMTP_USER", "SMTP_PASS", "PUBLIC_URL",
     ] as const;
     for (const k of required) {
       if (!v[k]) ctx.addIssue({ code: "custom", path: [k], message: `${k} is required in production` });
     }
   });
 
-const parsed = schema.safeParse(process.env);
-if (!parsed.success) {
-  const msg = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("\n");
-  throw new Error(`Invalid environment:\n${msg}`);
+/** Exported so tests can check what a given set of variables does (e.g. a copy of .env.example). */
+export function parseEnv(source: Record<string, string | undefined>) {
+  const parsed = schema.safeParse(source);
+  if (!parsed.success) {
+    const msg = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("\n");
+    throw new Error(`Invalid environment:\n${msg}`);
+  }
+  return parsed.data;
 }
 
-export const env = parsed.data;
+export const env = parseEnv(process.env);
 export const isProd = env.NODE_ENV === "production";
 
 /** Throws a clear error when an optional integration is used without config. */

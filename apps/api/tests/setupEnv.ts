@@ -1,5 +1,8 @@
 // Runs before any test module is loaded (env.ts validates process.env at import time).
+// Tests must be hermetic: never read a developer's real apps/api/.env (it would turn on real SMTP, Sentry, Expo push...).
+// dotenv/config honours DOTENV_CONFIG_PATH, so point it at a file that does not exist.
 Object.assign(process.env, {
+  DOTENV_CONFIG_PATH: "/nonexistent/meditrap-test.env",
   NODE_ENV: "test",
   MONGO_URI: "mongodb://127.0.0.1:1/unused", // tests connect to mongodb-memory-server themselves
   JWT_ACCESS_SECRET: "a".repeat(40),
@@ -12,4 +15,5 @@ Object.assign(process.env, {
   CLOUDINARY_CLOUD_NAME: "demo",
   CLOUDINARY_API_KEY: "key",
   CLOUDINARY_API_SECRET: "secret",
+  PUBLIC_URL: "https://api.example.test",
 });

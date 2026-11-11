@@ -46,7 +46,7 @@ Expo Go is enough for most screens; RevenueCat, Skia and Razorpay need a dev bui
 |---|---|
 | `npm run typecheck` | `tsc` for API and mobile |
 | `npm run lint` | ESLint (mobile) |
-| `npm test` | API tests (Jest + mongodb-memory-server, 161 tests) |
+| `npm test` | API tests (Jest + mongodb-memory-server, 181 tests) |
 | `npm run build` | compile the API to `apps/api/dist` |
 | `npm run check` | typecheck + lint + test + build |
 | `npm run docs:generate` | regenerate OpenAPI, Postman and `docs/API.md` from the route catalog |
@@ -70,7 +70,7 @@ Full audit in [docs/ANALYSIS.md](docs/ANALYSIS.md). Headlines:
 
 ## Status and honest limits
 
-Verified: API build + 138 tests, mobile typecheck/lint/`expo-doctor`, iOS/Android/web bundles, a clean-clone production build and boot, and live web flows against the seeded API.
+Verified: API build + 181 tests, mobile typecheck/lint/`expo-doctor`, iOS/Android/web bundles, a clean-clone production build and boot, and live web flows against the seeded API.
 
 **Not verified**: anything on a physical device or simulator (motion, gestures, haptics, camera, push, native Skia/Lottie); real Razorpay, Cloudinary, SMTP, Atlas or RevenueCat accounts; actual store purchases; file uploads in the browser preview. Store policy notes come from public search results, not the stores' current policy pages. Legal pages are drafts, not legal advice.
 

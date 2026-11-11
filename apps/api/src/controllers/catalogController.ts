@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { Company } from "../models/Company.js";
 import { Medicine } from "../models/Medicine.js";
 import { Stockist } from "../models/Stockist.js";
+import { bustCatalog } from "../services/catalogCache.js";
 import { audit } from "../utils/audit.js";
 import { notFound } from "../utils/errors.js";
 import { containsRx, paged } from "../utils/pagination.js";
@@ -34,6 +35,7 @@ export async function createMedicine(req: Request, res: Response) {
   if (b.company && !company) throw notFound("Company not found");
   const s = await stockistNames(b.stockists);
   const doc = await Medicine.create({ ...b, company: company?._id, companyName: company?.name, stockists: s.ids, stockistNames: s.names });
+  bustCatalog();
   audit(req, "create", { id: doc._id, model: "Medicine" });
   res.status(201).json({ success: true, data: doc });
 }
@@ -53,6 +55,7 @@ export async function updateMedicine(req: Request, res: Response) {
   }
   const doc = await Medicine.findByIdAndUpdate(idOf(req), patch, { new: true, runValidators: true });
   if (!doc) throw notFound("Medicine not found");
+  bustCatalog();
   audit(req, "update", { id: doc._id, model: "Medicine" });
   res.json({ success: true, data: doc });
 }
@@ -60,6 +63,7 @@ export async function updateMedicine(req: Request, res: Response) {
 export async function deleteMedicine(req: Request, res: Response) {
   const doc = await Medicine.findByIdAndUpdate(idOf(req), { active: false }, { new: true }); // soft delete
   if (!doc) throw notFound("Medicine not found");
+  bustCatalog();
   audit(req, "delete", { id: doc._id, model: "Medicine" });
   res.json({ success: true, message: "Medicine deactivated" });
 }

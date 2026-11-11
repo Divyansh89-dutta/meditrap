@@ -3,6 +3,7 @@ import { Company } from "../models/Company.js";
 import { Medicine } from "../models/Medicine.js";
 import { RefreshToken } from "../models/RefreshToken.js";
 import { Stockist } from "../models/Stockist.js";
+import { bustCatalog } from "../services/catalogCache.js";
 import { sendToUser } from "../services/pushService.js";
 import { audit } from "../utils/audit.js";
 import { badRequest, forbidden, notFound } from "../utils/errors.js";
@@ -48,6 +49,7 @@ export async function createStockist(req: Request, res: Response) {
     address: { street: b.street, city: b.city, state: b.state, pincode: b.pincode },
     approved: true, status: "approved", approvedAt: new Date(), approvedBy: req.user!._id, // admin-created = pre-approved
   });
+  bustCatalog();
   audit(req, "create", { id: doc._id, model: "Stockist" });
   res.status(201).json({ success: true, data: doc });
 }
@@ -70,6 +72,7 @@ export async function updateStockist(req: Request, res: Response) {
   }
   const doc = await Stockist.findByIdAndUpdate(idOf(req), patch, { new: true, runValidators: true });
   if (!doc) throw notFound("Stockist not found");
+  bustCatalog(); // medicines / name changes affect matching
   if (admin) audit(req, "update", { id: doc._id, model: "Stockist" });
   res.json({ success: true, data: doc });
 }
@@ -82,6 +85,7 @@ export async function approveStockist(req: Request, res: Response) {
   );
   if (!doc) throw notFound("Stockist not found");
   void sendToUser(doc._id, "stockist", "Account approved", "Your Meditrap account is active. You can now receive demands.", { type: "account" });
+  bustCatalog();
   audit(req, "approve", { id: doc._id, model: "Stockist" });
   res.json({ success: true, data: doc });
 }
@@ -93,6 +97,7 @@ export async function declineStockist(req: Request, res: Response) {
   if (!doc) throw notFound("Stockist not found");
   await RefreshToken.updateMany({ userId: doc._id, revokedAt: null }, { revokedAt: new Date() });
   void sendToUser(doc._id, "stockist", "Account not approved", "Your account could not be approved. Contact support for details.", { type: "account" });
+  bustCatalog();
   audit(req, "decline", { id: doc._id, model: "Stockist" });
   res.json({ success: true, data: doc });
 }
@@ -105,6 +110,7 @@ export async function deleteStockist(req: Request, res: Response) {
     Company.updateMany({ stockists: doc._id }, { $pull: { stockists: doc._id, stockistNames: doc.name } }),
     RefreshToken.updateMany({ userId: doc._id, revokedAt: null }, { revokedAt: new Date() }),
   ]);
+  bustCatalog();
   audit(req, "delete", { id: doc._id, model: "Stockist" });
   res.json({ success: true, message: "Stockist deleted" });
 }

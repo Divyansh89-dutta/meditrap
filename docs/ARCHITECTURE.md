@@ -63,7 +63,7 @@ multer (memory, magic-byte sniffing) → `optimizeUpload` → Cloudinary (privat
 
 ## Rate limits
 
-Pre-auth endpoints are limited per IP (login/signup/forgot 5 failed per 15 min, refresh 10 per 15 min, a 1000/15 min IP backstop). After `authenticate`, `tieredLimiter` charges each request to exactly one per-user bucket: chat send 30/min, other writes 50/15 min, directory reads (medicine, company, stockist, purchaser, staff) 60/min, admin routes 500/15 min, everything else 200/15 min. Uploads (20/15 min) and payments (10/15 min) add their own route-level limit. Production uses a MongoDB-backed store on the app's connection (TTL-indexed `rateLimits` collection); dev and tests use memory. Responses are `429 {code:"rate_limited", retryAfter}` with `RateLimit-*` and `Retry-After` headers. `/health` reports `rateLimitStore`.
+Pre-auth endpoints: login 5 **failed** attempts per 15 min per IP; signup 20 per hour per IP (every request counts, successful or not); forgot-password 3 per hour per email and 20 per hour per IP (every request counts, because it always answers 200 and sends mail); reset-password 10 per 15 min; refresh 10 per 15 min per **refresh-token id** (phones on one carrier IP must not block each other); plus a 1000/15 min IP backstop. After `authenticate`, `tieredLimiter` charges each request to exactly one per-user bucket: chat send 30/min, other writes 50/15 min, directory reads (medicine, company, stockist, purchaser, staff) 60/min, admin routes 500/15 min, everything else 200/15 min. Uploads (20/15 min) and payments (10/15 min) add their own route-level limit. Production uses a MongoDB-backed store on the app's connection (TTL-indexed `rateLimits` collection); dev and tests use memory. Responses are `429 {code:"rate_limited", retryAfter}` with `RateLimit-*` and `Retry-After` headers. `/health` reports `rateLimitStore`.
 
 ## Roles and access
 
@@ -82,11 +82,11 @@ Four collections back five roles: `User` (medical_owner, admin), `Stockist`, `Pu
 | Payments / billing | ✔ | – (free) | ✔ | – | verify |
 | Admin console | – | – | – | – | ✔ |
 
-Subscription gate (`requireActiveAccount`): applies to medical_owner and purchaser (90-day trial, then paid); stockists and staff need approval, not payment. Admin-pending accounts get `403` with a `code` the app turns into a status screen.
+Subscription gate (`requireActiveAccount`): applies to medical_owner and purchaser (90-day trial, then paid); stockists and staff need approval, not payment. Admin-pending accounts get `403` with a `code` the app turns into a status screen. Every state change the gate makes is a conditional database update (never a save of the copy it loaded), so a payment landing mid-request cannot be overwritten; an account stuck at `pending_payment` with a future end date is repaired on the next request. Logs (`EventLog`, `AdminAudit`) expire after 12 months via TTL indexes, matching the privacy policy.
 
 ## Auth
 
-Access JWT (15 min) + opaque-ish refresh JWT (7 d), single-use rotation; only SHA-256 hashes are stored in `RefreshToken`. Replaying an already-used refresh token revokes every session of that account. Logout revokes. Tokens live in SecureStore on device. The mobile client refreshes once on `401` (single flight) and signs out if that fails.
+Access JWT (15 min) + opaque-ish refresh JWT (7 d), single-use rotation; only SHA-256 hashes are stored in `RefreshToken`. Replaying an already-used refresh token revokes every session of that account, except within 10 seconds of the rotation: a lost response on a bad network makes the app legitimately retry the spent token, and that continues the session instead of ending it. Logout revokes. Tokens live in SecureStore on device. The mobile client refreshes once on `401` (single flight) and signs out if that fails.
 
 ## Payment state machine
 
@@ -138,7 +138,8 @@ Copy `apps/api/.env.example` to `apps/api/.env`.
 |---|---|---|
 | `MONGO_URI` | always | Atlas connection string |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | always | ≥32 random chars, different |
-| `FRONTEND_URL` | prod | CORS + reset-link base |
+| `FRONTEND_URL` | prod | CORS allow-list (comma-separated origins) |
+| `PUBLIC_URL` | prod | this API's own public URL; the password-reset email links to `<PUBLIC_URL>/reset-password`, a small page that opens the app |
 | `RAZORPAY_KEY_ID/_SECRET/_WEBHOOK_SECRET` | prod | direct sales + debug testing |
 | `REVENUECAT_SECRET_KEY`, `REVENUECAT_WEBHOOK_AUTH` | prod | store billing |
 | `CLOUDINARY_*` | prod | document uploads |
@@ -146,7 +147,7 @@ Copy `apps/api/.env.example` to `apps/api/.env`.
 | `SENTRY_DSN` | optional | crash reporting; unset = off |
 | `EXPO_ACCESS_TOKEN` | optional | only if Enhanced Push Security is on in your Expo account |
 
-The API validates env at boot (zod) and refuses to start in production if a required value is missing. Mobile: `apps/mobile/.env.example` (`EXPO_PUBLIC_API_URL`, RevenueCat public keys, optional `EXPO_PUBLIC_SENTRY_DSN` and `EXPO_PUBLIC_MIXPANEL_TOKEN`; analytics events are listed in `apps/mobile/src/utils/analytics.ts`).
+Blank values (`KEY=`, as copied from `.env.example`) count as not set. The API validates env at boot (zod) and refuses to start in production if a required value is missing. Mobile: `apps/mobile/.env.example` (`EXPO_PUBLIC_API_URL`, RevenueCat public keys, optional `EXPO_PUBLIC_SENTRY_DSN` and `EXPO_PUBLIC_MIXPANEL_TOKEN`; analytics events are listed in `apps/mobile/src/utils/analytics.ts`).
 
 ## Deployment
 

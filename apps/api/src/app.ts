@@ -11,6 +11,7 @@ import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
 import { noSqlGuard } from "./middlewares/noSqlGuard.js";
 import { rateLimitStoreName } from "./middlewares/rateLimiter.js";
 import { requestLogger } from "./middlewares/requestLogger.js";
+import { resetPasswordPage } from "./routes/resetPage.js";
 import { apiRouter } from "./routes/index.js";
 import { billingWebhookRouter } from "./routes/billing.js";
 import { webhookRouter } from "./routes/payment.js";
@@ -40,6 +41,8 @@ export function createApp(): Express {
       maxAge: 600,
     }),
   );
+
+  app.get("/reset-password", resetPasswordPage); // target of the password-reset email; hands off to the app
 
   // MUST come before express.json(): the webhook signature is computed over the raw bytes.
   app.use("/api/payment/webhook", webhookRouter);

@@ -1,6 +1,8 @@
 import express from "express";
 import mongoose from "mongoose";
 import request from "supertest";
+import jwt from "jsonwebtoken";
+import * as limiters from "../src/middlewares/rateLimiter.js";
 import { tieredLimiter } from "../src/middlewares/rateLimiter.js";
 import { MongoRateLimitStore } from "../src/utils/rateLimitStore.js";
 import { ensureRateLimitIndex } from "../src/utils/rateLimitCleanup.js";
@@ -124,5 +126,62 @@ describe("health", () => {
   it("reports the active rate-limit store", async () => {
     const r = await request(await loadApp()).get("/health");
     check("memory outside production", r.body.rateLimitStore === "memory", r.body);
+  });
+});
+
+describe("pre-auth limiters", () => {
+  const { loginLimiter, signupLimiter, forgotEmailLimiter, forgotIpLimiter, refreshLimiter, resetLimiter } = limiters;
+  const post = (a: express.Express, path: string, body: object = {}) => request(a).post(path).send(body);
+  const run = async (a: express.Express, path: string, n: number, body: (i: number) => object = () => ({})) => {
+    const out: number[] = [];
+    for (let i = 0; i < n; i++) out.push((await post(a, path, body(i))).status);
+    return out;
+  };
+  const make = () => {
+    const a = express();
+    a.use(express.json());
+    a.post("/login", loginLimiter, (req, res) => void res.status((req.body as { bad?: boolean }).bad ? 401 : 200).json({}));
+    a.post("/signup", signupLimiter, (_q, r) => void r.status(201).json({}));
+    a.post("/forgot", forgotIpLimiter, forgotEmailLimiter, (_q, r) => void r.json({ ok: true }));
+    a.post("/reset", resetLimiter, (_q, r) => void r.json({ ok: true }));
+    a.post("/refresh", refreshLimiter, (_q, r) => void r.json({ ok: true }));
+    return a;
+  };
+
+  it("login: only FAILED attempts count (5), successes never do", async () => {
+    const a = make();
+    check("30 successful logins pass", (await run(a, "/login", 30)).every((c) => c === 200));
+    const bad = await run(a, "/login", 7, () => ({ bad: true }));
+    check("failures: 5 x 401 then 429", bad.join() === "401,401,401,401,401,429,429", bad);
+  });
+
+  it("signup counts successful requests too (it was unlimited before)", async () => {
+    const codes = await run(make(), "/signup", 22);
+    check("20 x 201 then 429", codes.slice(0, 20).every((c) => c === 201) && codes[20] === 429 && codes[21] === 429, codes);
+  });
+
+  it("forgot-password: 3 per email per hour even though every answer is 200; other emails unaffected", async () => {
+    const a = make();
+    const mail = (e: string) => () => ({ email: e });
+    const first = await run(a, "/forgot", 4, mail("Victim@x.com"));
+    check("3 x 200 then 429", first.join() === "200,200,200,429", first);
+    check("same email in another case is the same bucket", (await post(a, "/forgot", { email: "VICTIM@X.COM" })).status === 429);
+    check("a different email still works", (await post(a, "/forgot", { email: "other@x.com" })).status === 200);
+    const flood = await run(a, "/forgot", 20, (i) => ({ email: `u${i}@x.com` }));
+    check("one IP cannot spray many emails past the per-IP cap (20/hour in total)", flood.includes(429), flood);
+  });
+
+  it("reset-password attempts are capped (token guessing)", async () => {
+    const codes = await run(make(), "/reset", 12);
+    check("10 then 429", codes.slice(0, 10).every((c) => c === 200) && codes[10] === 429, codes);
+  });
+
+  it("refresh is limited per token id, so users sharing one carrier IP do not block each other", async () => {
+    const a = make();
+    const tok = (jti: string) => jwt.sign({ jti }, "x".repeat(40));
+    const same = await run(a, "/refresh", 11, () => ({ refreshToken: tok("same-token") }));
+    check("one token id: 10 then 429", same.slice(0, 10).every((c) => c === 200) && same[10] === 429, same);
+    const many = await run(a, "/refresh", 25, (i) => ({ refreshToken: tok(`user-${i}`) }));
+    check("25 different users on the same IP all pass", many.every((c) => c === 200), many);
   });
 });

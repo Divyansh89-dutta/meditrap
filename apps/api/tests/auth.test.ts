@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { jest } from "@jest/globals";
 import type { Express } from "express";
 import request from "supertest";
@@ -155,10 +156,19 @@ describe("refresh + logout (tokens are revocable, single-use)", () => {
     let r = await request(app).post("/api/auth/refresh").send({ refreshToken });
     check("rotates", r.status === 200 && r.body.refreshToken !== refreshToken && !!r.body.accessToken);
     const next = r.body.refreshToken;
+    await M.RefreshToken.updateOne({ tokenHash: createHash("sha256").update(refreshToken).digest("hex") }, { revokedAt: new Date(Date.now() - 60_000) }); // not a lost-response retry any more
     r = await request(app).post("/api/auth/refresh").send({ refreshToken });
     check("replay → refresh_reuse", r.status === 401 && r.body.code === "refresh_reuse");
     r = await request(app).post("/api/auth/refresh").send({ refreshToken: next });
     check("…and the legitimately-rotated token is dead too", r.status === 401);
+  });
+  it("a lost response is survivable: the same token retried within the grace window continues the session", async () => {
+    const { refreshToken } = await login(app, "a@x.com");
+    const first = await request(app).post("/api/auth/refresh").send({ refreshToken });
+    const retry = await request(app).post("/api/auth/refresh").send({ refreshToken }); // the app never saw `first`
+    check("retry is accepted with a fresh pair", retry.status === 200 && !!retry.body.accessToken && retry.body.refreshToken !== first.body.refreshToken, retry.body);
+    check("the retried chain keeps working", (await request(app).post("/api/auth/refresh").send({ refreshToken: retry.body.refreshToken })).status === 200);
+    check("the superseded successor is dead (one chain only)", (await request(app).post("/api/auth/refresh").send({ refreshToken: first.body.refreshToken })).status === 401);
   });
   it("garbage / forged / access-token-as-refresh are rejected", async () => {
     const l = await login(app, "a@x.com");
@@ -195,6 +205,7 @@ describe("password reset", () => {
     check("identical response (no enumeration)", known.status === 200 && unknown.status === 200 && known.body.message === unknown.body.message);
     const token = /token=([0-9a-f]{64})&role=medical_owner/.exec(logs.join("\n"))?.[1];
     check("exactly one email, with a 256-bit token", !!token && logs.length === 1);
+    check("the link is an https URL on this API (tappable in mail apps)", logs.join("\n").includes("https://api.example.test/reset-password?token="), logs);
     check("token stored hashed", !JSON.stringify(await M.User.findOne({ email: "a@x.com" }).select("+resetPasswordToken").lean()).includes(token!));
 
     const session = await login(app, "a@x.com");

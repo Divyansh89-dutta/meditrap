@@ -10,6 +10,7 @@ import { UrgentRequest } from "../models/UrgentRequest.js";
 import { UrgentRequestMessage } from "../models/UrgentRequestMessage.js";
 import type { Role } from "../models/roles.js";
 import type { AccountDoc } from "./accountService.js";
+import { bustCatalog } from "./catalogCache.js";
 import { logEvent } from "../utils/eventLog.js";
 
 const REF_FIELDS: Record<Role, string[]> = {
@@ -54,6 +55,7 @@ export async function deleteAccount(account: AccountDoc, role: Role): Promise<vo
       Company.updateMany({ stockists: id }, { $pull: { stockists: id } }),
       DemandMessage.updateMany({ senderId: id }, { senderName: DELETED }),
     ]);
+    bustCatalog();
   }
 
   await RefreshToken.deleteMany({ userId: id });

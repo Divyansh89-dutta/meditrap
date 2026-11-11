@@ -28,7 +28,7 @@ export function sendPasswordResetEmail(to: string, link: string): Promise<void> 
   return sendMail(
     to,
     "Reset your Meditrap password",
-    `Use this link to reset your password (valid for 30 minutes):\n${link}\n\nIf you did not request this, ignore this email.`,
-    `<p>Use this link to reset your password (valid for 30 minutes):</p><p><a href="${link}">Reset password</a></p><p>If you did not request this, ignore this email.</p>`,
+    `Use this link on the phone where Meditrap is installed to reset your password (valid for 30 minutes):\n${link}\n\nIf you did not request this, ignore this email.`,
+    `<p>Open this email on the phone where Meditrap is installed and tap the link to reset your password (valid for 30 minutes):</p><p><a href="${link}">Reset password</a></p><p>If you did not request this, ignore this email.</p>`,
   );
 }

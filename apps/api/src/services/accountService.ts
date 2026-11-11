@@ -77,34 +77,64 @@ export function checkApproval(role: Role, doc: AccountDoc): AccessDenial | null 
   return null;
 }
 
+/** The model of a loaded document (all four account models are mongoose models; only the two subscription ones reach here). */
+type SubModel = {
+  updateOne(filter: object, update: object): Promise<{ modifiedCount: number }>;
+  findById(id: unknown): Promise<SubscriptionDoc | null>;
+};
+
 /**
  * Subscription / trial gate for medical_owner and purchaser.
  * Single source of truth for login AND requireActiveAccount. Persists lazy state flips.
+ *
+ * Every write here is a conditional update on what the DATABASE says right now, never a save() of the copy we loaded:
+ * a payment or webhook can land between our read and our write, and a blind save would overwrite the grant with
+ * "pending_payment". When a write finds the account has moved on, we re-read and decide again.
  */
-export async function checkSubscription(role: Role, doc: AccountDoc, now = new Date()): Promise<AccessDenial | null> {
+export async function checkSubscription(role: Role, doc: AccountDoc, now = new Date(), retry = true): Promise<AccessDenial | null> {
   if (!hasSubscription(role)) return null;
   const a = doc as SubscriptionDoc;
+  const model = a.constructor as unknown as SubModel;
   const base = { accountStatus: a.accountStatus, subscriptionEndDate: a.subscriptionEndDate ?? null, issueTokens: true };
+  const unpaid: AccessDenial = { ...base, code: "payment_required", message: "Please complete your subscription payment to continue." };
+  /** The stored account changed under us: decide again from the fresh copy, once. If it still will not settle, fail closed. */
+  const again = async () => {
+    if (!retry) return unpaid;
+    const fresh = await model.findById(a._id);
+    return fresh ? checkSubscription(role, fresh, now, false) : unpaid;
+  };
 
   if (a.accountStatus === "rejected")
     return { ...base, code: "account_rejected", message: "Your account has been rejected. Please contact support.", issueTokens: false };
   if (a.accountStatus === "pending_admin_verification")
     return { ...base, code: "pending_admin_verification", message: "Payment received. Your account is awaiting admin verification." };
 
-  const flipToPayment = async () => {
-    a.isTrialActive = false;
-    a.paymentRequired = true;
-    a.accountStatus = "pending_payment";
-    await a.save();
-  };
+  /** Flips to pending_payment only if the stored account still looks expired. Returns false when it no longer does. */
+  const flipToPayment = async (stillExpired: object) =>
+    (await model.updateOne(
+      { _id: a._id, accountStatus: "active", ...stillExpired },
+      { $set: { isTrialActive: false, paymentRequired: true, accountStatus: "pending_payment" } },
+    )).modifiedCount > 0;
 
-  if (a.accountStatus === "pending_payment")
-    return { ...base, code: "payment_required", message: "Please complete your subscription payment to continue." };
+  if (a.accountStatus === "pending_payment") {
+    // A future end date here can only come from a lost race (a payment landed while another request was flipping the
+    // account). Repair it instead of keeping a paying customer locked out.
+    if (a.subscriptionEndDate && a.subscriptionEndDate.getTime() > now.getTime()) {
+      const next = a.verifiedAt ? "active" : "pending_admin_verification";
+      await model.updateOne(
+        { _id: a._id, accountStatus: "pending_payment", subscriptionEndDate: { $gt: now } },
+        { $set: { accountStatus: next, paymentRequired: false } },
+      );
+      const fresh = await model.findById(a._id);
+      if (fresh && fresh.accountStatus !== "pending_payment") return checkSubscription(role, fresh, now, false);
+    }
+    return unpaid;
+  }
 
   // accountStatus === "active"
   if (a.subscriptionEndDate) {
     if (a.subscriptionEndDate.getTime() < now.getTime()) {
-      await flipToPayment();
+      if (!(await flipToPayment({ subscriptionEndDate: { $lt: now } }))) return again(); // renewed meanwhile
       return { ...base, accountStatus: "pending_payment", code: "subscription_expired", message: "Your subscription has expired. Please renew to continue." };
     }
     return null;
@@ -113,10 +143,10 @@ export async function checkSubscription(role: Role, doc: AccountDoc, now = new D
   const trial = checkTrialStatus(a, now);
   if (trial.applicable && trial.trialActive) return null;
   if (trial.applicable) {
-    await flipToPayment();
+    if (!(await flipToPayment({ subscriptionEndDate: null }))) return again();
     return { ...base, accountStatus: "pending_payment", trialEndDate: trial.trialEndDate, code: "trial_expired", message: "Your 90-day free trial has ended. Please subscribe to continue." };
   }
   // Active with neither trial nor subscription: treat as unpaid.
-  await flipToPayment();
-  return { ...base, accountStatus: "pending_payment", code: "payment_required", message: "Please complete your subscription payment to continue." };
+  if (!(await flipToPayment({ subscriptionEndDate: null }))) return again();
+  return { ...unpaid, accountStatus: "pending_payment" };
 }

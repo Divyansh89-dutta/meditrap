@@ -135,41 +135,62 @@ export interface RcEvent {
 
 const GRANTING = new Set(["INITIAL_PURCHASE", "RENEWAL", "PRODUCT_CHANGE", "UNCANCELLATION", "NON_RENEWING_PURCHASE"]);
 
-/** Processes one RevenueCat event idempotently. Throws only for transient failures (so RevenueCat retries). */
+/** A worker that took an event and neither finished nor failed cleanly (crash, kill) is considered gone after this long. */
+const STALE_LOCK_MS = 2 * 60_000;
+
+/**
+ * Processes one RevenueCat event exactly once. The event-id row is a lock: if applying the event FAILS the lock is
+ * released (so RevenueCat's retry is processed instead of being dropped as a duplicate); if the process dies mid-way the
+ * lock is taken over after STALE_LOCK_MS. Throws only for transient failures (so RevenueCat retries).
+ */
 export async function handleRevenueCatEvent(ev: RcEvent): Promise<{ result: Result | "duplicate" | "test" }> {
   if (!ev.id || !ev.type) throw new HttpError(400, "Malformed event", "bad_request");
   if (ev.type === "TEST") return { result: "test" };
 
   try {
-    await BillingEvent.create({ eventId: ev.id, type: ev.type, appUserId: ev.app_user_id, eventAt: ev.event_timestamp_ms ? new Date(ev.event_timestamp_ms) : undefined });
+    await BillingEvent.create({ eventId: ev.id, type: ev.type, appUserId: ev.app_user_id, eventAt: ev.event_timestamp_ms ? new Date(ev.event_timestamp_ms) : undefined, lockedAt: new Date() });
   } catch (e) {
-    if ((e as { code?: number }).code === 11000) return { result: "duplicate" };
-    throw e;
+    if ((e as { code?: number }).code !== 11000) throw e;
+    const now = new Date();
+    const taken = await BillingEvent.findOneAndUpdate(
+      { eventId: ev.id, doneAt: { $exists: false }, lockedAt: { $lt: new Date(now.getTime() - STALE_LOCK_MS) } },
+      { lockedAt: now },
+    );
+    if (!taken) return { result: "duplicate" }; // finished, or another delivery is working on it right now
   }
 
+  try {
+    const result = await applyEvent(ev);
+    await BillingEvent.updateOne({ eventId: ev.id }, { doneAt: new Date() });
+    return { result };
+  } catch (e) {
+    await BillingEvent.deleteOne({ eventId: ev.id, doneAt: { $exists: false } }).catch(() => undefined);
+    throw e;
+  }
+}
+
+async function applyEvent(ev: RcEvent): Promise<Result> {
   const who = [ev.app_user_id, ...(ev.aliases ?? [])].map(parseAppUserId).find(Boolean);
   const provider = PROVIDER[ev.store ?? ""];
-  if (!who || !provider) return { result: "ignored" }; // anonymous id, other store (Stripe, promo), or not ours
+  if (!who || !provider) return "ignored"; // anonymous id, other store (Stripe, promo), or not ours
 
   const at = new Date(ev.event_timestamp_ms ?? Date.now());
   const txId = ev.transaction_id ?? ev.original_transaction_id;
 
-  if (GRANTING.has(ev.type)) {
+  if (GRANTING.has(ev.type!)) {
     const planKey = planForStoreProduct(ev.type === "PRODUCT_CHANGE" ? ev.new_product_id ?? ev.product_id : ev.product_id);
-    if (!planKey || !ev.expiration_at_ms || !txId) return { result: "ignored" };
-    return {
-      result: await applyStoreGrant(who.model, who.id, {
-        provider, planKey, expiresAt: new Date(ev.expiration_at_ms), autoRenews: ev.type !== "NON_RENEWING_PURCHASE", transactionId: txId,
-        amount: Math.round((ev.price_in_purchased_currency ?? 0) * 100), currency: (ev.currency ?? "INR").toUpperCase(), at,
-      }),
-    };
+    if (!planKey || !ev.expiration_at_ms || !txId) return "ignored";
+    return applyStoreGrant(who.model, who.id, {
+      provider, planKey, expiresAt: new Date(ev.expiration_at_ms), autoRenews: ev.type !== "NON_RENEWING_PURCHASE", transactionId: txId,
+      amount: Math.round((ev.price_in_purchased_currency ?? 0) * 100), currency: (ev.currency ?? "INR").toUpperCase(), at,
+    });
   }
   if (ev.type === "CANCELLATION") {
     // CUSTOMER_SUPPORT = the store refunded it. Anything else just turns auto-renew off; access runs to the paid-through date.
-    return { result: ev.cancel_reason === "CUSTOMER_SUPPORT" ? await applyRefund(who.model, who.id, provider, txId) : await setAutoRenew(who.model, who.id, provider, false, at) };
+    return ev.cancel_reason === "CUSTOMER_SUPPORT" ? applyRefund(who.model, who.id, provider, txId) : setAutoRenew(who.model, who.id, provider, false, at);
   }
-  if (ev.type === "EXPIRATION") return { result: await setAutoRenew(who.model, who.id, provider, false, at) }; // access ends by the date already stored
-  return { result: "ignored" }; // BILLING_ISSUE, TRANSFER, SUBSCRIPTION_PAUSED, ...: no entitlement change
+  if (ev.type === "EXPIRATION") return setAutoRenew(who.model, who.id, provider, false, at); // access ends by the date already stored
+  return "ignored"; // BILLING_ISSUE, TRANSFER, SUBSCRIPTION_PAUSED, ...: no entitlement change
 }
 
 // ---------------------------------------------------------------- server-side verification ("sync")

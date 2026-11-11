@@ -2,10 +2,9 @@ import type { Request, Response } from "express";
 import type { Types } from "mongoose";
 import { Demand } from "../models/Demand.js";
 import { DemandMessage } from "../models/DemandMessage.js";
-import { Medicine } from "../models/Medicine.js";
-import { Stockist } from "../models/Stockist.js";
 import { SupplierDemand, type ISupplierDemand } from "../models/SupplierDemand.js";
 import type { UserDoc } from "../models/User.js";
+import { getCatalog } from "../services/catalogCache.js";
 import { resolveDemandThread } from "../services/chatAccess.js";
 import { background, sendToUser, sendToUsers, snippet } from "../services/pushService.js";
 import { broadcastToRoom, demandRoom, isUserInRoom } from "../services/wsManager.js";
@@ -20,10 +19,7 @@ export async function createDemand(req: Request, res: Response) {
   const { lines, note } = req.body as { lines: LineInput[]; note?: string };
   const owner = req.account as UserDoc;
 
-  const [catalog, suppliers] = await Promise.all([
-    Medicine.find({ active: true }).select("name genericName stockists").lean(),
-    Stockist.find({ status: "approved", approved: true }).select("name phone medicines").lean(),
-  ]);
+  const [catalog, suppliers] = await getCatalog();
   const d = distribute(
     lines,
     catalog.map((m) => ({ _id: m._id, name: m.name, genericName: m.genericName, stockists: m.stockists })),

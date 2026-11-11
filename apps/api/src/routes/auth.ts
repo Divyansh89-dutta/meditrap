@@ -2,7 +2,7 @@ import { Router, type RequestHandler } from "express";
 import * as c from "../controllers/authController.js";
 import { authenticate } from "../middlewares/authenticate.js";
 import { authorize } from "../middlewares/authorize.js";
-import { publicLimiter, generalLimiter, refreshLimiter } from "../middlewares/rateLimiter.js";
+import { forgotEmailLimiter, forgotIpLimiter, generalLimiter, loginLimiter, refreshLimiter, resetLimiter, signupLimiter } from "../middlewares/rateLimiter.js";
 import { optimizeUpload } from "../middlewares/optimizeUpload.js";
 import { cleanupUploads, handleUploadError, imageUpload, validateUploadedFiles } from "../middlewares/upload.js";
 import { validateBody, validateQuery, validateParams } from "../middlewares/validate.js";
@@ -13,7 +13,7 @@ const r = Router();
 /** upload → content check → body validation → handler (multipart bodies only exist after multer). */
 const multipart = (fields: string[], schema: Parameters<typeof validateBody>[0], handler: RequestHandler) =>
   [
-    publicLimiter,
+    signupLimiter,
     cleanupUploads,
     imageUpload.fields(fields.map((name) => ({ name, maxCount: 1 }))),
     handleUploadError,
@@ -28,13 +28,13 @@ r.post("/purchaser-signup", ...multipart(["aadharImage", "photo"], s.purchaserSi
 r.post("/staff-signup", ...multipart(["image", "aadharCard"], s.staffSignupSchema, c.staffSignup));
 r.post("/stockist-signup", ...multipart(["licenseImage", "profileImage"], s.stockistSignupSchema, c.stockistSignup));
 
-r.post("/login", publicLimiter, validateBody(s.loginSchema), c.login);
+r.post("/login", loginLimiter, validateBody(s.loginSchema), c.login);
 r.post("/refresh", refreshLimiter, validateBody(s.refreshSchema), c.refresh);
 r.post("/logout", refreshLimiter, validateBody(s.logoutSchema), c.logout);
 
-r.post("/forgot-password", publicLimiter, validateBody(s.forgotPasswordSchema), c.forgotPassword);
-r.post("/reset-password", publicLimiter, validateBody(s.resetPasswordSchema), c.resetPasswordHandler);
-r.post("/reset-password/:token", publicLimiter, validateParams(s.resetTokenParams), validateBody(s.resetPasswordByParamSchema), c.resetPasswordHandler);
+r.post("/forgot-password", forgotIpLimiter, forgotEmailLimiter, validateBody(s.forgotPasswordSchema), c.forgotPassword);
+r.post("/reset-password", resetLimiter, validateBody(s.resetPasswordSchema), c.resetPasswordHandler);
+r.post("/reset-password/:token", resetLimiter, validateParams(s.resetTokenParams), validateBody(s.resetPasswordByParamSchema), c.resetPasswordHandler);
 
 // Signup workplace pickers: public but minimal (name only, 2+ char search, capped).
 r.get("/workplaces", generalLimiter, validateQuery(s.workplaceQuery), c.workplaces);

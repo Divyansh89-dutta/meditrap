@@ -1,3 +1,4 @@
+import { jest } from "@jest/globals";
 import type { Express } from "express";
 import request from "supertest";
 import { __setFetchForTests, appUserIdFor, parseAppUserId } from "../src/services/billingService.js";
@@ -227,5 +228,31 @@ describe("/auth/me exposes billing info for the app", () => {
     const me = await api("get", "/auth/me", login.body.accessToken);
     check("fields present", me.body.access.billingProvider === "app_store" && me.body.access.autoRenews === true, me.body.access);
     void r;
+  });
+});
+
+describe("a failed event is not lost (idempotency lock is released on failure)", () => {
+  it("transient failure → RevenueCat's retry is processed, not dropped as a duplicate", async () => {
+    const { u, uid } = await owner("flaky@x.com");
+    const e = ev({ app_user_id: uid, transaction_id: "tx_flaky" });
+    const spy = jest.spyOn(M.Payment, "updateOne").mockRejectedValueOnce(new Error("db blip"));
+    const first = await hook(e);
+    spy.mockRestore();
+    check("first delivery fails with a 5xx so RevenueCat retries", first.status >= 500, first.body);
+    check("nothing granted yet, and no lock left behind", !(await M.User.findById(u._id))?.subscriptionEndDate && !(await M.BillingEvent.exists({ eventId: e.id })));
+    const retry = await hook(e);
+    check("the retry grants", retry.body.result === "granted" && !!(await M.User.findById(u._id))?.subscriptionEndDate, retry.body);
+    check("and a later duplicate is still deduplicated", (await hook(e)).body.result === "duplicate");
+  });
+
+  it("a worker that died mid-way (lock, no doneAt) is taken over after the stale window; a fresh lock is not", async () => {
+    const { u, uid } = await owner("crash@x.com");
+    const e = ev({ app_user_id: uid, transaction_id: "tx_crash" });
+    await M.BillingEvent.create({ eventId: e.id, type: e.type, lockedAt: new Date() });
+    check("someone is working on it right now → duplicate", (await hook(e)).body.result === "duplicate");
+    await M.BillingEvent.updateOne({ eventId: e.id }, { lockedAt: new Date(Date.now() - 5 * 60_000) });
+    const taken = await hook(e);
+    check("stale lock is taken over and applied", taken.body.result === "granted" && !!(await M.User.findById(u._id))?.subscriptionEndDate, taken.body);
+    check("marked done", !!(await M.BillingEvent.findOne({ eventId: e.id }))?.doneAt);
   });
 });

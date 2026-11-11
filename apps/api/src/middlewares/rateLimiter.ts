@@ -1,3 +1,4 @@
+import jwt from "jsonwebtoken";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import rateLimit, { type Options, type RateLimitInfo } from "express-rate-limit";
 import { env, isProd } from "../config/env.js";
@@ -34,10 +35,28 @@ const make = (name: string, message: string, opts: Partial<Options> & { windowMs
 const byUser = (req: Request) => req.user?._id?.toString() ?? req.ip ?? "anon";
 const DEFAULT = "Too many requests. Please try again later.";
 
-// --- Pre-auth: IP-based (unchanged behaviour) ---
-/** Failed attempts only: successful logins/signups don't burn the budget. */
-export const publicLimiter = make("public", "Too many attempts. Please try again later.", { limit: 5, skipSuccessfulRequests: true });
-export const refreshLimiter = make("refresh", "Too many refresh attempts. Please try again later.", { limit: 10 });
+// --- Pre-auth: no user yet, so IP-based (plus the email / token being targeted where that is better) ---
+const HOUR = 60 * MIN;
+/** Failed logins only: a successful login must not burn the budget. */
+export const loginLimiter = make("login", "Too many attempts. Please try again later.", { limit: 5, skipSuccessfulRequests: true });
+/** Counts EVERY signup (a successful one creates an account, uploads files and burns bcrypt CPU). Generous: phones share carrier IPs. */
+export const signupLimiter = make("signup", "Too many sign-up attempts. Please try again later.", { limit: 20, windowMs: HOUR });
+/** Counts every request, successful or not: forgot-password always answers 200, and each one sends an email. */
+const emailKey = (req: Request) => String((req.body as { email?: unknown } | undefined)?.email ?? "").trim().toLowerCase().slice(0, 120) || (req.ip ?? "anon");
+export const forgotEmailLimiter = make("forgot-email", "Too many reset requests for this email. Please try again later.", { limit: 3, windowMs: HOUR, keyGenerator: emailKey });
+export const forgotIpLimiter = make("forgot-ip", "Too many reset requests. Please try again later.", { limit: 20, windowMs: HOUR });
+/** Reset-token guessing: counts every attempt. */
+export const resetLimiter = make("reset", "Too many attempts. Please try again later.", { limit: 10 });
+/**
+ * Keyed by the refresh token's id, not the IP: many phones share one carrier IP, and every signed-in app refreshes every
+ * 15 minutes. A token is single-use, so 10 per id is already generous. (Garbage tokens fall back to the IP.)
+ */
+const refreshKey = (req: Request) => {
+  const t = (req.body as { refreshToken?: unknown } | undefined)?.refreshToken;
+  const jti = typeof t === "string" ? (jwt.decode(t) as { jti?: unknown } | null)?.jti : undefined;
+  return typeof jti === "string" ? `jti:${jti}` : (req.ip ?? "anon");
+};
+export const refreshLimiter = make("refresh", "Too many refresh attempts. Please try again later.", { limit: 10, keyGenerator: refreshKey });
 /** Public directory reads (workplace lookup during signup). */
 export const generalLimiter = make("general", DEFAULT, { limit: 100 });
 /** Cheap IP backstop in front of authenticate, so token-less floods are still bounded. Shared NATs: keep it generous. */

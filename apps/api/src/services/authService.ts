@@ -27,7 +27,15 @@ export async function createSession(account: AccountDoc, role: Role, meta: Sessi
   return { accessToken: issueAccessToken(payload), refreshToken: rt.token };
 }
 
-/** Single-use rotation. Replaying a used refresh token revokes every session for that user. */
+/** A lost response is not theft: within this window a spent token is treated as a retry (see refreshSession). */
+const REUSE_GRACE_MS = 10_000;
+
+/**
+ * Single-use rotation. Replaying a used refresh token revokes every session for that user, EXCEPT right after the
+ * rotation: on a flaky mobile network the new token can be issued but the response lost, and the app then legitimately
+ * retries with the token it already spent. Within REUSE_GRACE_MS we continue the chain from the successor instead of
+ * signing the user out everywhere. (The successor is superseded, so only one chain stays alive.)
+ */
 export async function refreshSession(rawToken: string, meta: SessionMeta): Promise<Session> {
   let claims;
   try {
@@ -37,11 +45,16 @@ export async function refreshSession(rawToken: string, meta: SessionMeta): Promi
   }
   const stored = await RefreshToken.findOne({ jti: claims.jti });
   if (!stored || stored.tokenHash !== hashToken(rawToken)) throw unauthorized("Invalid refresh token", "invalid_refresh");
-  if (stored.revokedAt) {
-    await RefreshToken.updateMany({ userId: stored.userId, revokedAt: null }, { revokedAt: new Date() });
-    throw unauthorized("Refresh token reuse detected. Please sign in again.", "refresh_reuse");
-  }
+  if (!stored.revokedAt) return rotate(stored, meta);
 
+  const recent = stored.replacedBy && Date.now() - stored.revokedAt.getTime() < REUSE_GRACE_MS;
+  const successor = recent ? await RefreshToken.findOne({ jti: stored.replacedBy, revokedAt: null }) : null;
+  if (successor) return rotate(successor, meta);
+  await RefreshToken.updateMany({ userId: stored.userId, revokedAt: null }, { revokedAt: new Date() });
+  throw unauthorized("Refresh token reuse detected. Please sign in again.", "refresh_reuse");
+}
+
+async function rotate(stored: InstanceType<typeof RefreshToken>, meta: SessionMeta): Promise<Session> {
   const account = await findAccountById(stored.role, String(stored.userId));
   if (!account) throw unauthorized("Account no longer exists", "account_missing");
   const denial = checkApproval(stored.role, account);
@@ -87,7 +100,8 @@ export async function requestPasswordReset(email: string, role: Role): Promise<v
   if (!doc) return;
   const token = randomBytes(32).toString("hex");
   await M.updateOne({ _id: doc._id }, { resetPasswordToken: sha256(token), resetPasswordExpires: new Date(Date.now() + RESET_TTL_MS) });
-  const base = env.FRONTEND_URL ? `${env.FRONTEND_URL.replace(/\/+$/, "")}/reset-password` : "meditrapapp://reset-password";
+  // An https link: mail apps do not make custom-scheme links tappable. The API's own /reset-password page hands off to the app.
+  const base = env.PUBLIC_URL ? `${env.PUBLIC_URL.replace(/\/+$/, "")}/reset-password` : "meditrapapp://reset-password";
   await sendPasswordResetEmail(email, `${base}?token=${token}&role=${role}`);
 }
 

@@ -34,5 +34,7 @@ const adminAuditSchema = new Schema<IAdminAudit>(
 );
 
 adminAuditSchema.index({ createdAt: -1 });
+// Same 12-month retention as the event log (privacy policy).
+adminAuditSchema.index({ createdAt: 1 }, { expireAfterSeconds: 365 * 86_400, name: "createdAt_ttl" });
 
 export const AdminAudit = model<IAdminAudit>("AdminAudit", adminAuditSchema);

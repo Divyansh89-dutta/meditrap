@@ -22,5 +22,7 @@ const eventLogSchema = new Schema<IEventLog>(
 );
 
 eventLogSchema.index({ userId: 1, createdAt: -1 });
+// The privacy policy promises security logs are kept 12 months: MongoDB deletes older rows itself.
+eventLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: 365 * 86_400, name: "createdAt_ttl" });
 
 export const EventLog = model<IEventLog>("EventLog", eventLogSchema);
