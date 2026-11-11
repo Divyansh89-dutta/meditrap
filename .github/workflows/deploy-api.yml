@@ -1,0 +1,35 @@
+name: Deploy API
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/api/**"
+      - "package.json"
+      - "package-lock.json"
+      - "render.yaml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false # never abort a deploy half way
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml # Render auto-deploy is OFF (render.yaml), so only code that passes CI is deployed
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: ci
+    environment: production # add required reviewers on this environment in GitHub settings if you want a manual approval
+    steps:
+      - name: Trigger Render deploy
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then echo "::error::Secret RENDER_DEPLOY_HOOK is not set (Render > service > Settings > Deploy Hook)"; exit 1; fi
+          curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK" > /dev/null
+          echo "Deploy triggered."

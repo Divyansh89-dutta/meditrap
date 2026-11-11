@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_call: # deploy-api.yml reuses this, so production only deploys code that passed CI
+
+# A newer push to the same branch/PR makes the older run pointless.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Cheapest checks first: fail fast before spending minutes on tests.
+  lint-and-typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm # caches ~/.npm keyed on package-lock.json
+      - run: npm ci # whole monorepo: the mobile typecheck and lint need the Expo packages
+      - run: npm run typecheck
+      - run: npm run lint
+
+  test-api:
+    runs-on: ubuntu-latest
+    needs: lint-and-typecheck
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci -w apps/api # API only: skips ~600 MB of Expo dependencies
+      # mongodb-memory-server downloads a mongod binary on first run; keep it between runs.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongod-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npm test
+        env:
+          # Tests set their own secrets (apps/api/tests/setupEnv.ts) and use an in-memory MongoDB: no external services.
+          NODE_ENV: test
+
+  build-api:
+    runs-on: ubuntu-latest
+    needs: test-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci -w apps/api
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: api-dist
+          path: apps/api/dist/
+          retention-days: 7

@@ -133,6 +133,17 @@ The API validates env at boot (zod) and refuses to start in production if a requ
 
 **Mobile → EAS** (`apps/mobile/eas.json`): `eas build -p android|ios --profile production`, then `eas submit`. Needs a dev build (not Expo Go) for RevenueCat, Skia and Razorpay. Store listing, legal pages and review notes: [`store/`](../store); step list in `store/release-checklist.md`.
 
+## CI/CD (GitHub Actions)
+
+| Workflow | Trigger | What |
+|---|---|---|
+| `ci.yml` | push/PR to `main`, `develop`; reusable | typecheck + lint, then API tests (in-memory MongoDB), then API build |
+| `deploy-api.yml` | push to `main` touching the API; manual | runs CI, then calls the Render deploy hook. Render auto-deploy is off (`render.yaml`), so only code that passed CI ships |
+| `eas-build.yml` | manual | `eas build` for a chosen platform and profile |
+| `eas-update.yml` | manual | OTA update. **Not usable until `expo-updates` is added and configured** (see the file header) |
+
+Repository secrets: `RENDER_DEPLOY_HOOK` (Render service > Settings > Deploy Hook), `EXPO_TOKEN` (expo.dev > Access tokens). Dependabot opens at most 5 weekly PRs per ecosystem (npm, GitHub Actions); Expo, React and React Native bumps are held back because they must move together (`npx expo install --fix`).
+
 ## Not built (by design, for later)
 
-WebSockets for chat (polling today), a push-sending backend (tokens are collected, nothing sends yet), CI/CD, Sentry/analytics, per-user rate limiting, an automated device test pass.
+WebSockets for chat (polling today), a push-sending backend (tokens are collected, nothing sends yet), commit hooks and coverage gates, an automated device test pass.

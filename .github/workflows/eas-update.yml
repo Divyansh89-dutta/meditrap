@@ -1,0 +1,42 @@
+name: EAS Update (OTA)
+
+# Manual only, and NOT usable yet. Before first use:
+#   1. add `expo-updates` to apps/mobile and run `eas update:configure` (sets the updates URL and runtimeVersion);
+#   2. ship one native build that contains it.
+# Then OTA updates reach installed apps without a store release. An OTA update may only change JavaScript/assets:
+# anything touching native code (new native dependency, plugin, permission) needs a store build instead.
+# Do not run this automatically on every push to main: an unreviewed JS change would go straight to users.
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: EAS Update branch (channel)
+        required: true
+        default: production
+      message:
+        description: Update message
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+      - name: Publish OTA update
+        working-directory: apps/mobile
+        env:
+          BRANCH: ${{ inputs.branch }}
+          MESSAGE: ${{ inputs.message }}
+        run: eas update --branch "$BRANCH" --message "$MESSAGE" --non-interactive
