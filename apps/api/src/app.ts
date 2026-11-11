@@ -9,6 +9,7 @@ import { env, isProd } from "./config/env.js";
 import { openApiDocument } from "./docs/openapi.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
 import { noSqlGuard } from "./middlewares/noSqlGuard.js";
+import { rateLimitStoreName } from "./middlewares/rateLimiter.js";
 import { requestLogger } from "./middlewares/requestLogger.js";
 import { apiRouter } from "./routes/index.js";
 import { billingWebhookRouter } from "./routes/billing.js";
@@ -23,7 +24,7 @@ export function createApp(): Express {
 
   app.get("/health", helmet(), (_req, res) => {
     const dbUp = mongoose.connection.readyState === 1;
-    res.status(dbUp ? 200 : 503).json({ success: dbUp, status: dbUp ? "ok" : "degraded", db: dbUp ? "up" : "down", uptime: Math.round(process.uptime()), timestamp: new Date().toISOString() });
+    res.status(dbUp ? 200 : 503).json({ success: dbUp, status: dbUp ? "ok" : "degraded", db: dbUp ? "up" : "down", rateLimitStore: rateLimitStoreName, uptime: Math.round(process.uptime()), timestamp: new Date().toISOString() });
   });
 
   // Swagger UI needs inline scripts, so it gets its own relaxed CSP. Everything else gets the strict defaults.

@@ -1,21 +1,74 @@
-import type { Request, Response } from "express";
-import rateLimit, { type Options } from "express-rate-limit";
-import { env } from "../config/env.js";
+import type { NextFunction, Request, RequestHandler, Response } from "express";
+import rateLimit, { type Options, type RateLimitInfo } from "express-rate-limit";
+import { env, isProd } from "../config/env.js";
+import { MongoRateLimitStore } from "../utils/rateLimitStore.js";
 
-const make = (message: string, opts: Partial<Options>) =>
-  rateLimit({
-    windowMs: 15 * 60 * 1000,
+/** Production: shared MongoDB store (survives restarts, works across instances). Dev/test: in-memory (default). */
+export const rateLimitStoreName: "mongodb" | "memory" = isProd ? "mongodb" : "memory";
+
+const MIN = 60 * 1000;
+const QUARTER = 15 * MIN;
+
+/** Rate limits are off in tests unless a test opts in with RATE_LIMIT_IN_TEST=1. */
+const disabled = (req: Request) =>
+  (env.NODE_ENV === "test" && !process.env.RATE_LIMIT_IN_TEST) || (!isProd && env.NODE_ENV !== "test" && req.user?.role === "admin"); // dev: admins skip limits
+
+const make = (name: string, message: string, opts: Partial<Options> & { windowMs?: number }) => {
+  const windowMs = opts.windowMs ?? QUARTER;
+  return rateLimit({
+    windowMs,
     standardHeaders: "draft-7",
     legacyHeaders: false,
-    skip: () => env.NODE_ENV === "test",
-    handler: (_req: Request, res: Response) => void res.status(429).json({ success: false, message, code: "rate_limited" }),
+    skip: disabled,
+    passOnStoreError: true, // a DB hiccup must not take the API down
+    ...(isProd ? { store: new MongoRateLimitStore(name, windowMs) } : {}),
+    handler: (req: Request, res: Response) => {
+      const retryAfter = Math.max(1, Math.ceil((((req as Request & { rateLimit?: RateLimitInfo }).rateLimit?.resetTime?.getTime() ?? Date.now()) - Date.now()) / 1000));
+      res.status(429).json({ success: false, message, code: "rate_limited", retryAfter });
+    },
     ...opts,
   });
+};
 
-const byUser = (req: Request) => req.user?._id.toString() ?? req.ip ?? "anon";
+/** Authenticated limiters key on the user id; anything without a user falls back to the IP. */
+const byUser = (req: Request) => req.user?._id?.toString() ?? req.ip ?? "anon";
+const DEFAULT = "Too many requests. Please try again later.";
 
-/** Failed attempts only: successful logins don't burn the budget. */
-export const authLimiter = make("Too many attempts. Please try again later.", { limit: 5, skipSuccessfulRequests: true });
-export const paymentLimiter = make("Too many payment attempts. Please try again later.", { limit: 10, keyGenerator: byUser });
-export const refreshLimiter = make("Too many refresh attempts. Please try again later.", { limit: 10 });
-export const generalLimiter = make("Too many requests. Please try again later.", { limit: 100 });
+// --- Pre-auth: IP-based (unchanged behaviour) ---
+/** Failed attempts only: successful logins/signups don't burn the budget. */
+export const publicLimiter = make("public", "Too many attempts. Please try again later.", { limit: 5, skipSuccessfulRequests: true });
+export const refreshLimiter = make("refresh", "Too many refresh attempts. Please try again later.", { limit: 10 });
+/** Public directory reads (workplace lookup during signup). */
+export const generalLimiter = make("general", DEFAULT, { limit: 100 });
+/** Cheap IP backstop in front of authenticate, so token-less floods are still bounded. Shared NATs: keep it generous. */
+export const backstopLimiter = make("backstop", DEFAULT, { limit: 1000 });
+
+// --- Authenticated: per user id ---
+export const authenticatedLimiter = make("authed", DEFAULT, { limit: 200, keyGenerator: byUser });
+export const writeLimiter = make("write", DEFAULT, { limit: 50, keyGenerator: byUser });
+export const chatLimiter = make("chat", "You're sending messages too fast. Please slow down.", { limit: 30, windowMs: MIN, keyGenerator: byUser });
+export const uploadLimiter = make("upload", "Too many uploads. Please try again later.", { limit: 20, keyGenerator: byUser });
+export const searchLimiter = make("search", DEFAULT, { limit: 60, windowMs: MIN, keyGenerator: byUser });
+export const adminLimiter = make("admin", DEFAULT, { limit: 500, keyGenerator: byUser });
+export const paymentLimiter = make("payment", "Too many payment attempts. Please try again later.", { limit: 10, keyGenerator: byUser });
+
+const MUTATIONS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const CHAT = /\/messages\/?$/;
+const AD_COUNTERS = /^\/ads\/[^/]+\/(click|impression)\/?$/; // fire often by design: general budget, not the write budget
+const PAID = /^\/(payment|billing)(\/|$)/; // these routes carry their own paymentLimiter
+const DIRECTORIES = /^\/(medicine|company|stockist|purchaser|staff)(\/|$)/;
+
+/**
+ * Picks exactly ONE bucket per request so budgets don't double-count (chat would otherwise hit the general cap first).
+ * Mount after `authenticate`: it keys on req.user.
+ */
+export const tieredLimiter: RequestHandler = (req: Request, res: Response, next: NextFunction) => {
+  const path = (req.baseUrl + req.path).replace(/^\/api/, ""); // full path whichever router we are mounted in
+  let limiter: RequestHandler = authenticatedLimiter;
+  if (path.startsWith("/admin")) limiter = adminLimiter;
+  else if (MUTATIONS.has(req.method)) {
+    if (CHAT.test(path)) limiter = req.method === "POST" ? chatLimiter : authenticatedLimiter;
+    else if (!AD_COUNTERS.test(path) && !PAID.test(path)) limiter = writeLimiter;
+  } else if (req.method === "GET" && DIRECTORIES.test(path)) limiter = searchLimiter;
+  limiter(req, res, next);
+};

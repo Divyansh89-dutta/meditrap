@@ -1,7 +1,8 @@
 import type { Server } from "node:http";
 import { initSentry } from "./config/sentry.js";
 import { connectDB, disconnectDB } from "./config/db.js";
-import { env } from "./config/env.js";
+import { env, isProd } from "./config/env.js";
+import { ensureRateLimitIndex } from "./utils/rateLimitCleanup.js";
 import { createApp } from "./app.js";
 
 let server: Server | undefined;
@@ -24,6 +25,7 @@ async function shutdown(reason: string, code = 0) {
 async function main() {
   initSentry();
   await connectDB();
+  if (isProd) await ensureRateLimitIndex(); // only prod uses the Mongo store
   server = createApp().listen(env.PORT, () => console.log(`[server] listening on :${env.PORT} (${env.NODE_ENV})`));
   server.keepAliveTimeout = 65_000; // above Render's 60s proxy idle timeout
 }

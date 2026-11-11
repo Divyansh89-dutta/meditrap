@@ -32,10 +32,14 @@ Layers (API): `routes` (wiring only) → `controllers` (HTTP in/out) → `servic
 
 1. `helmet`, `cors`, `hpp`, request logger.
 2. **Razorpay webhook router, before `express.json`**: needs the raw body for HMAC.
-3. `express.json` (small limit), `noSqlGuard`, global rate limiter.
+3. `express.json` (small limit), `noSqlGuard`.
 4. RevenueCat webhook router (JSON; bearer-secret check).
 5. `/auth/*` public (stricter limiter). `/user`, `/billing/sync`, `/payment/*`: `authenticate` only, so an expired account can still pay.
-6. Everything else: `authenticate` **then** `requireActiveAccount`. (v1 ran them in the opposite order, so the paywall never applied.)
+6. Everything else: `authenticate` **then** `requireActiveAccount` **then** `tieredLimiter`. (v1 ran them in the opposite order, so the paywall never applied.)
+
+## Rate limits
+
+Pre-auth endpoints are limited per IP (login/signup/forgot 5 failed per 15 min, refresh 10 per 15 min, a 1000/15 min IP backstop). After `authenticate`, `tieredLimiter` charges each request to exactly one per-user bucket: chat send 30/min, other writes 50/15 min, directory reads (medicine, company, stockist, purchaser, staff) 60/min, admin routes 500/15 min, everything else 200/15 min. Uploads (20/15 min) and payments (10/15 min) add their own route-level limit. Production uses a MongoDB-backed store on the app's connection (TTL-indexed `rateLimits` collection); dev and tests use memory. Responses are `429 {code:"rate_limited", retryAfter}` with `RateLimit-*` and `Retry-After` headers. `/health` reports `rateLimitStore`.
 
 ## Roles and access
 
