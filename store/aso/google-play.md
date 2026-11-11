@@ -32,7 +32,7 @@ TRUST AND SECURITY
 • Every pharmacy, stockist and purchaser is reviewed by the Meditrap team. Pharmacies and stockists provide their drug licence.
 • Identity documents are stored privately and are visible only to authorised Meditrap administrators.
 • All traffic uses HTTPS. You can delete your account and personal data from inside the app at any time.
-• Subscription payments are processed by Razorpay. Meditrap never sees or stores your card details.
+• Subscription payments are processed by Google Play. Meditrap never sees or stores your card details.
 
 PRICING
 Pharmacies and purchasers start with a 90-day free trial. No card is needed. After the trial, choose a 1-month, 3-month or 12-month subscription; the price is shown in the app before you buy. Subscriptions renew automatically until you cancel in your Google Play account settings. Stockists and staff use Meditrap free of charge.
@@ -98,7 +98,7 @@ Meditrap लाइसेंस प्राप्त फार्मेसी �
 • हर फार्मेसी, स्टॉकिस्ट और परचेज़र की जाँच Meditrap टीम करती है। फार्मेसी और स्टॉकिस्ट अपना ड्रग लाइसेंस देते हैं।
 • पहचान दस्तावेज़ निजी रूप से रखे जाते हैं और केवल अधिकृत Meditrap एडमिन ही देख सकते हैं।
 • सारा डेटा HTTPS से भेजा जाता है। आप ऐप के अंदर से कभी भी अपना खाता और निजी डेटा हटा सकते हैं।
-• सब्सक्रिप्शन का भुगतान Razorpay संभालता है। Meditrap आपके कार्ड की जानकारी न देखता है, न रखता है।
+• सब्सक्रिप्शन का भुगतान Google Play संभालता है। Meditrap आपके कार्ड की जानकारी न देखता है, न रखता है।
 
 कीमत
 फार्मेसी और परचेज़र 90 दिन के मुफ़्त ट्रायल से शुरू करते हैं। कार्ड की ज़रूरत नहीं। ट्रायल के बाद 1 महीने, 3 महीने या 12 महीने की सब्सक्रिप्शन चुनें; खरीदने से पहले ऐप में कीमत दिखती है। सब्सक्रिप्शन तब तक अपने आप रिन्यू होती है जब तक आप अपने Google Play खाते की सेटिंग में उसे रद्द न करें। स्टॉकिस्ट और स्टाफ के लिए Meditrap मुफ़्त है।
