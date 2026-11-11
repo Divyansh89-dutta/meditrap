@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import WebSocket from "ws";
 import { M, check, client, loadApp, mk, startDb, stopDb, token } from "./helpers.js";
 import { closeWebSocket, initWebSocket } from "../src/services/wsManager.js";
+import { __setFetchForTests } from "../src/services/billingService.js";
 import { __setPushTransportForTests } from "../src/services/pushService.js";
 
 let server: Server, url: string, api: ReturnType<typeof client>;
@@ -129,6 +130,43 @@ describe("connection and auth", () => {
     live.ws.close();
     closeWebSocket();
     initWebSocket(server, { authTimeoutMs: 300 });
+  });
+});
+
+describe("abuse limits", () => {
+  it("one IP cannot hold more than 20 unauthenticated sockets open; authenticating frees a slot", async () => {
+    closeWebSocket();
+    initWebSocket(server, { authTimeoutMs: 5_000 }); // long enough that the idle sockets stay open
+    const idle = Array.from({ length: 20 }, () => connect());
+    await Promise.all(idle.map((c) => c.opened));
+    const extra = connect();
+    check("the 21st is turned away (1013)", (await extra.closed).code === 1013);
+    idle[0]!.send({ type: "auth", token: T.o1 });
+    await idle[0]!.next("authed");
+    const again = connect();
+    await again.opened;
+    again.send({ type: "auth", token: T.o2 });
+    check("a slot was freed by authenticating", (await again.next("authed")).type === "authed");
+    for (const c of [...idle, again]) c.ws.close();
+    await Promise.all(idle.map((c) => c.closed));
+    closeWebSocket();
+    initWebSocket(server, { authTimeoutMs: 300 });
+  });
+
+  it("deleting an account closes its live sockets, deletes its data, and the RevenueCat record", async () => {
+    const calls: { url: string; method?: string }[] = [];
+    __setFetchForTests((async (url: string, init?: { method?: string }) => { calls.push({ url: String(url), method: init?.method }); return { ok: true, status: 200 }; }) as never);
+    const owner = await mk.owner("goner@x.com");
+    const staff = await M.Staff.create({ fullName: "Worker One", contact: "9999999999", email: "worker@x.com", password: "x".repeat(20), image: "a/b.jpg", aadharCard: "c/d.jpg", workForType: "medical", workForId: owner._id, workForName: "Pharma", approvalStatus: "approved", approved: true });
+    await M.PurchaseCardRequest.create({ requester: owner._id, stockists: [] });
+    const tk = await token(await loadApp(), "goner@x.com");
+    const c = await authed(tk);
+    const r = await api("delete", "/user/account", tk, { password: "Passw0rd!x" });
+    check("deleted", r.status === 200, r.body);
+    check("its live socket was closed with 4001 (the app signs out)", (await c.closed).code === 4001);
+    check("RevenueCat record deleted by app user id", calls.some((x) => x.method === "DELETE" && x.url.includes(`user%3A${owner._id}`)), calls);
+    check("its card request is gone", (await M.PurchaseCardRequest.countDocuments({ requester: owner._id })) === 0);
+    check("its staff were declined", (await M.Staff.findById(staff._id))?.approvalStatus === "declined");
   });
 });
 

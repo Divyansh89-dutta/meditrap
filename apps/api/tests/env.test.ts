@@ -20,6 +20,7 @@ describe("environment parsing", () => {
   it("production lists every blank integration key, including PUBLIC_URL", () => {
     let msg = "";
     try { parseEnv({ ...example, ...secrets, NODE_ENV: "production" }); } catch (e) { msg = String(e); }
-    for (const k of ["RAZORPAY_KEY_ID", "REVENUECAT_SECRET_KEY", "CLOUDINARY_API_KEY", "SMTP_PASS", "PUBLIC_URL"]) check(`${k} required`, msg.includes(k), msg);
+    for (const k of ["REVENUECAT_SECRET_KEY", "CLOUDINARY_API_KEY", "SMTP_PASS", "PUBLIC_URL"]) check(`${k} required`, msg.includes(k), msg);
+    check("Razorpay is optional in production (store billing is the main path)", !msg.includes("RAZORPAY"), msg);
   });
 });

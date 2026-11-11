@@ -137,3 +137,15 @@ describe("urgent requests", () => {
     check("chat closes after completion", (await api("post", chat, T.o1, { text: "late" })).status === 400);
   });
 });
+
+describe("deleted stockists", () => {
+  it("a demand whose stockist was deleted still loads, with a placeholder name (no null for clients to trip over)", async () => {
+    const r = await api("post", "/demand", T.o1, { lines: [{ name: "Dolo-650", qty: 1 }] });
+    const id = r.body.data.demand._id;
+    await M.Stockist.deleteOne({ _id: s1._id });
+    const detail = await api("get", `/demand/${id}`, T.o1);
+    const names = detail.body.data.supplierDemands.map((x: { stockistId: { name: string } }) => x.stockistId?.name);
+    check("200 and every stockist has a name", detail.status === 200 && names.length > 0 && names.every((n: unknown) => typeof n === "string"), detail.body);
+    check("placeholder used", names.includes("Deleted stockist"), names);
+  });
+});

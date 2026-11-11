@@ -37,3 +37,42 @@ describe("catalogue cache for demand distribution", () => {
     }
   });
 });
+
+describe("medicine search uses the indexed prefix path, with a contains fallback", () => {
+  it("prefix hits come from the lower-cased index; unmatched text falls back to contains; updates keep the copies in step", async () => {
+    const { medicineSearchFilter, backfillMedicineSearch } = await import("../src/services/medicineSearch.js");
+    await M.Medicine.create({ name: "Dolo 650", genericName: "Paracetamol" });
+    await M.Medicine.create({ name: "Crocin Advance", genericName: "Paracetamol" });
+    const f = await medicineSearchFilter("PARA");
+    check("prefix filter chosen (uses the index)", JSON.stringify(f).includes("nameLower"), f);
+    check("matches by generic prefix, case-insensitively", (await M.Medicine.find(f)).length === 2);
+    const explain = await M.Medicine.find(f).explain("queryPlanner");
+    check("the plan uses an index, not a collection scan", /IXSCAN/.test(JSON.stringify(explain)), JSON.stringify(explain).slice(0, 300));
+    const g = await medicineSearchFilter("650");
+    check("'650' is not a prefix of anything: falls back to contains", !JSON.stringify(g).includes("nameLower") && (await M.Medicine.find(g)).length === 1);
+    check("special characters are escaped (no regex errors)", (await M.Medicine.find(await medicineSearchFilter("a.*(b"))).length === 0);
+
+    await M.Medicine.collection.insertOne({ name: "Legacy Syrup", active: true }); // written before the search copies existed
+    await backfillMedicineSearch();
+    check("backfill fills old rows", (await M.Medicine.findOne({ name: "Legacy Syrup" }))?.nameLower === "legacy syrup");
+  });
+});
+
+describe("concurrent upload cap", () => {
+  it("refuses new uploads (503) while 3 are in flight, and frees the slot when one finishes or the client drops", async () => {
+    const { EventEmitter } = await import("node:events");
+    const { limitConcurrentUploads } = await import("../src/middlewares/upload.js");
+    const mw = limitConcurrentUploads(3);
+    const res = () => new EventEmitter();
+    const call = (r: InstanceType<typeof EventEmitter>) => { let err: unknown; try { mw({} as never, r as never, () => undefined); } catch (e) { err = e; } return err as { status?: number; code?: string } | undefined; };
+    const [a, b, c] = [res(), res(), res()];
+    check("first three are admitted", !call(a) && !call(b) && !call(c));
+    const refused = call(res());
+    check("the fourth gets 503 busy", refused?.status === 503 && refused?.code === "busy", refused);
+    a.emit("finish");
+    check("a finished upload frees a slot", !call(res()));
+    b.emit("close");
+    b.emit("finish"); // close + finish must not release twice
+    check("a dropped connection frees one slot, only once", !call(res()) && call(res())?.status === 503);
+  });
+});

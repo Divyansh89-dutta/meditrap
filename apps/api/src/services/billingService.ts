@@ -63,6 +63,8 @@ export async function applyStoreGrant(model: AccountModel, accountId: string, g:
   if (acct.accountStatus === "rejected") return "ignored"; // a rejected account is not resurrected by a purchase
 
   const orderId = `rc_${g.transactionId}`;
+  // A refunded purchase must not be re-granted by a late or replayed older event for the same transaction.
+  if (await Payment.exists({ orderId, status: "refunded" })) return "ignored";
   await Payment.updateOne(
     { orderId },
     { $setOnInsert: { userId: acct._id, userModel: model, orderId, provider: g.provider, paymentId: g.transactionId, amount: Math.max(1, g.amount), currency: g.currency, planKey: g.planKey, status: "captured", webhookVerified: true, verifiedAt: g.at } },
@@ -237,4 +239,21 @@ export async function syncFromRevenueCat(model: AccountModel, accountId: string)
     amount: Math.round((best.sub.price?.amount ?? 0) * 100), currency: (best.sub.price?.currency ?? "INR").toUpperCase(), at: new Date(),
   });
   return { active: true, planKey: best.planKey, expiresAt: best.expires };
+}
+
+/**
+ * Account deletion: remove the RevenueCat customer record (their purchase history is personal data). This does NOT
+ * cancel a store subscription: only the user can do that in the App Store / Google Play, which the app tells them.
+ * Best effort: a failure is logged, never blocks the deletion.
+ */
+export async function deleteRevenueCatSubscriber(model: AccountModel, accountId: string): Promise<void> {
+  try {
+    const res = await fetchImpl(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(appUserIdFor(model, accountId))}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${need("REVENUECAT_SECRET_KEY")}` },
+    });
+    if (!res.ok && res.status !== 404) console.warn(`[billing] RevenueCat subscriber delete returned ${res.status}`);
+  } catch (e) {
+    console.warn("[billing] RevenueCat subscriber delete failed:", e instanceof Error ? e.message : e);
+  }
 }

@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { Announcement } from "../models/Announcement.js";
+import { AnnouncementRead } from "../models/AnnouncementRead.js";
 import { sendToRole, snippet } from "../services/pushService.js";
 import { audit } from "../utils/audit.js";
 import { notFound } from "../utils/errors.js";
@@ -18,25 +19,29 @@ export async function listAnnouncements(req: Request, res: Response) {
   const { page, limit, unread } = req.query as unknown as { page: number; limit: number; unread?: boolean };
   const u = req.user!;
   const filter: Record<string, unknown> = u.role === "admin" ? {} : { isActive: true, targetRoles: u.role };
-  if (unread) filter.readBy = { $ne: u._id };
+  if (unread) {
+    const read = await AnnouncementRead.find({ userId: u._id }).select("announcementId").lean();
+    filter._id = { $nin: read.map((r) => r.announcementId) };
+  }
   const r = await paged(Announcement, filter, { page, limit });
-  // Never expose other users' ids; return only whether *I* read it.
-  res.json({ ...r, data: r.data.map(({ readBy, ...a }) => ({ ...a, isRead: readBy.some((x) => String(x) === String(u._id)) })) });
+  // Only whether *I* read each one (and only for this page); other readers are never exposed.
+  const mine = await AnnouncementRead.find({ userId: u._id, announcementId: { $in: r.data.map((a) => a._id) } }).select("announcementId").lean();
+  const readIds = new Set(mine.map((m) => String(m.announcementId)));
+  res.json({ ...r, data: r.data.map((a) => ({ ...a, isRead: readIds.has(String(a._id)) })) });
 }
 
 export async function markRead(req: Request, res: Response) {
   const u = req.user!;
-  const r = await Announcement.updateOne(
-    { _id: idOf(req), ...(u.role === "admin" ? {} : { isActive: true, targetRoles: u.role }) },
-    { $addToSet: { readBy: u._id } },
-  );
-  if (!r.matchedCount) throw notFound("Announcement not found");
+  const visible = await Announcement.exists({ _id: idOf(req), ...(u.role === "admin" ? {} : { isActive: true, targetRoles: u.role }) });
+  if (!visible) throw notFound("Announcement not found");
+  await AnnouncementRead.updateOne({ announcementId: idOf(req), userId: u._id }, { $setOnInsert: {} }, { upsert: true });
   res.json({ success: true });
 }
 
 export async function deleteAnnouncement(req: Request, res: Response) {
   const doc = await Announcement.findByIdAndDelete(idOf(req));
   if (!doc) throw notFound("Announcement not found");
+  await AnnouncementRead.deleteMany({ announcementId: doc._id });
   audit(req, "delete", { id: doc._id, model: "Announcement" });
   res.json({ success: true, message: "Announcement deleted" });
 }

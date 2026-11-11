@@ -3,6 +3,7 @@ import { Company } from "../models/Company.js";
 import { Medicine } from "../models/Medicine.js";
 import { RefreshToken } from "../models/RefreshToken.js";
 import { Stockist } from "../models/Stockist.js";
+import { medicineSearchFilter } from "../services/medicineSearch.js";
 import { bustCatalog } from "../services/catalogCache.js";
 import { sendToUser } from "../services/pushService.js";
 import { audit } from "../utils/audit.js";
@@ -24,7 +25,7 @@ export async function listStockists(req: Request, res: Response) {
   if (q.city) and.push({ "address.city": containsRx(q.city) });
   if (q.medicine) {
     const rx = containsRx(q.medicine);
-    const meds = await Medicine.find({ active: true, $or: [{ name: rx }, { genericName: rx }] }).select("stockists").lean();
+    const meds = await Medicine.find(await medicineSearchFilter(q.medicine, { active: true })).select("stockists").lean();
     const ids = [...new Set(meds.flatMap((m) => m.stockists.map(String)))];
     and.push({ $or: [{ _id: { $in: ids } }, { medicines: rx }] });
   }

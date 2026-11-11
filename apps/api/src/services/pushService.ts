@@ -1,5 +1,6 @@
-import { Expo, type ExpoPushMessage, type ExpoPushTicket } from "expo-server-sdk";
+import { Expo, type ExpoPushMessage, type ExpoPushReceipt, type ExpoPushTicket } from "expo-server-sdk";
 import type { FilterQuery, Model } from "mongoose";
+import { PushTicket } from "../models/PushTicket.js";
 import { env } from "../config/env.js";
 import { captureException } from "../config/sentry.js";
 import { Purchaser } from "../models/Purchaser.js";
@@ -21,6 +22,8 @@ export interface PushData { type: "demand" | "urgent" | "announcement" | "paymen
 interface Transport {
   chunkPushNotifications(m: ExpoPushMessage[]): ExpoPushMessage[][];
   sendPushNotificationsAsync(m: ExpoPushMessage[]): Promise<ExpoPushTicket[]>;
+  chunkPushNotificationReceiptIds?(ids: string[]): string[][];
+  getPushNotificationReceiptsAsync?(ids: string[]): Promise<Record<string, ExpoPushReceipt>>;
 }
 let transport: Transport | undefined;
 export const __setPushTransportForTests = (t: Transport | undefined) => { transport = t; };
@@ -42,10 +45,14 @@ export async function sendPushNotifications(tokens: string[], title: string, bod
   for (const chunk of c.chunkPushNotifications(messages)) {
     try {
       const tickets = await c.sendPushNotificationsAsync(chunk);
+      const accepted: { ticketId: string; token: string }[] = [];
       tickets.forEach((t, i) => {
-        if (t.status === "error" && t.details?.error === "DeviceNotRegistered") dead.push(String(chunk[i]!.to));
-        else if (t.status === "error") console.warn("[push] ticket error:", t.details?.error ?? t.message);
+        if (t.status === "ok") accepted.push({ ticketId: t.id, token: String(chunk[i]!.to) });
+        else if (t.details?.error === "DeviceNotRegistered") dead.push(String(chunk[i]!.to));
+        else console.warn("[push] ticket error:", t.details?.error ?? t.message);
       });
+      // Remember accepted tickets: the receipt (checked later) is where a removed app is usually reported.
+      if (accepted.length) await PushTicket.insertMany(accepted, { ordered: false }).catch(() => undefined);
     } catch (e) {
       console.error("[push] send failed:", e instanceof Error ? e.message : e); // one bad chunk must not drop the rest
       captureException(e);
@@ -105,4 +112,33 @@ export async function detachToken(token: string, exceptId?: unknown) {
       modelFor(r).updateMany({ pushTokens: token, ...(exceptId ? { _id: { $ne: exceptId } } : {}) }, { $pull: { pushTokens: token } }),
     ),
   );
+}
+
+/**
+ * Looks up the receipts of tickets older than `minAgeMs` (Expo has them after ~15 min) and deletes the tokens of
+ * devices that no longer exist, so we stop pushing to uninstalled apps. Run on a timer (see server.ts).
+ */
+export async function checkPushReceipts(minAgeMs = 15 * 60_000): Promise<{ checked: number; removed: number }> {
+  const c = client();
+  if (!c?.getPushNotificationReceiptsAsync || !c.chunkPushNotificationReceiptIds) return { checked: 0, removed: 0 };
+  const tickets = await PushTicket.find({ createdAt: { $lt: new Date(Date.now() - minAgeMs) } }).limit(1000).lean();
+  const tokenOf = new Map(tickets.map((t) => [t.ticketId, t.token]));
+  const dead = new Set<string>();
+  const resolved: string[] = [];
+  for (const ids of c.chunkPushNotificationReceiptIds([...tokenOf.keys()])) {
+    try {
+      const receipts = await c.getPushNotificationReceiptsAsync(ids);
+      for (const [id, r] of Object.entries(receipts)) {
+        resolved.push(id); // a receipt exists: this ticket is done, whatever it says
+        if (r.status === "error" && r.details?.error === "DeviceNotRegistered") dead.add(tokenOf.get(id)!);
+        else if (r.status === "error") console.warn("[push] receipt error:", r.details?.error ?? r.message);
+      }
+    } catch (e) {
+      console.error("[push] receipt check failed:", e instanceof Error ? e.message : e);
+      captureException(e);
+    }
+  }
+  await Promise.all([...dead].map((t) => detachToken(t)));
+  if (resolved.length) await PushTicket.deleteMany({ ticketId: { $in: resolved } });
+  return { checked: resolved.length, removed: dead.size };
 }

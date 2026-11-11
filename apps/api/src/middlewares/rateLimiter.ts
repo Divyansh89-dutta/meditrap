@@ -69,6 +69,8 @@ export const chatLimiter = make("chat", "You're sending messages too fast. Pleas
 export const uploadLimiter = make("upload", "Too many uploads. Please try again later.", { limit: 20, keyGenerator: byUser });
 export const searchLimiter = make("search", DEFAULT, { limit: 60, windowMs: MIN, keyGenerator: byUser });
 export const adminLimiter = make("admin", DEFAULT, { limit: 500, keyGenerator: byUser });
+/** Each urgent request pushes to every active purchaser, so creating them is deliberately scarce. */
+export const urgentCreateLimiter = make("urgent-create", "You have sent several urgent requests recently. Please wait before sending another.", { limit: 5, windowMs: HOUR, keyGenerator: byUser });
 export const paymentLimiter = make("payment", "Too many payment attempts. Please try again later.", { limit: 10, keyGenerator: byUser });
 
 const MUTATIONS = new Set(["POST", "PUT", "PATCH", "DELETE"]);

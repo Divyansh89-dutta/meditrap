@@ -195,12 +195,17 @@ describe("refresh + logout (tokens are revocable, single-use)", () => {
   });
 });
 
+/** Waits (up to 3 s) for background work, e.g. the reset email, which is deliberately sent after the response. */
+const settle = async (done: () => boolean) => { for (let i = 0; i < 60 && !done(); i++) await new Promise((r) => setTimeout(r, 50)); };
+
 describe("password reset", () => {
   it("full flow: generic response, single-use token, old password dead, sessions revoked", async () => {
     const logs: string[] = [];
     const spy = jest.spyOn(console, "info").mockImplementation((...a: unknown[]) => void logs.push(a.join(" ")));
     const known = await request(app).post("/api/auth/forgot-password").send({ email: "a@x.com", role: "medical_owner" });
     const unknown = await request(app).post("/api/auth/forgot-password").send({ email: "ghost@x.com", role: "medical_owner" });
+    await settle(() => logs.length >= 1); // the email is sent AFTER the response (so timing cannot reveal which accounts exist)
+    await new Promise((r) => setTimeout(r, 100)); // ...and the unknown address must not produce one
     spy.mockRestore();
     check("identical response (no enumeration)", known.status === 200 && unknown.status === 200 && known.body.message === unknown.body.message);
     const token = /token=([0-9a-f]{64})&role=medical_owner/.exec(logs.join("\n"))?.[1];
@@ -222,6 +227,7 @@ describe("password reset", () => {
     const logs: string[] = [];
     const spy = jest.spyOn(console, "info").mockImplementation((...a: unknown[]) => void logs.push(a.join(" ")));
     await request(app).post("/api/auth/forgot-password").send({ email: "exp2@x.com", role: "medical_owner" });
+    await settle(() => logs.length >= 1);
     spy.mockRestore();
     const token = /token=([0-9a-f]{64})/.exec(logs.join("\n"))![1];
     await M.User.updateOne({ email: "exp2@x.com" }, { resetPasswordExpires: new Date(Date.now() - 1000) });

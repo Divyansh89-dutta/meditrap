@@ -12,6 +12,9 @@ export interface IMedicine {
   stockists: Types.ObjectId[];
   stockistNames: string[];
   active: boolean;
+  /** Lower-cased copies of the names, indexed, so type-ahead search can use a prefix range scan instead of reading every document. */
+  nameLower?: string;
+  genericLower?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -29,10 +32,16 @@ const medicineSchema = new Schema<IMedicine>(
     stockists: { type: [{ type: Schema.Types.ObjectId, ref: "Stockist" }], default: [], index: true },
     stockistNames: { type: [{ type: String, trim: true, maxlength: 120 }], default: [] },
     active: { type: Boolean, default: true, index: true },
+    nameLower: { type: String, index: true },
+    genericLower: { type: String, index: true },
   },
   { timestamps: true },
 );
 
-medicineSchema.index({ name: "text", genericName: "text" });
+// Keep the search copies in step with the names on every create/save (updates through the API set them explicitly).
+medicineSchema.pre("validate", function () {
+  this.nameLower = this.name?.toLowerCase();
+  this.genericLower = this.genericName?.toLowerCase();
+});
 
 export const Medicine = model<IMedicine>("Medicine", medicineSchema);

@@ -194,3 +194,22 @@ describe("renewals and expired trials", () => {
     check("key secret never persisted", !JSON.stringify(await M.Payment.find().lean()).includes(KEY_SECRET));
   });
 });
+
+describe("Razorpay is optional", () => {
+  it("without its keys, direct payments answer 503/404 instead of crashing", async () => {
+    const { env } = await import("../src/config/env.js");
+    const keep = { id: env.RAZORPAY_KEY_ID, secret: env.RAZORPAY_KEY_SECRET, wh: env.RAZORPAY_WEBHOOK_SECRET };
+    Object.assign(env, { RAZORPAY_KEY_ID: undefined, RAZORPAY_KEY_SECRET: undefined, RAZORPAY_WEBHOOK_SECRET: undefined });
+    try {
+      await mk.owner("pay1@x.com");
+      const app2 = await loadApp();
+      const T2 = await token(app2, "pay1@x.com");
+      const order = await client(app2)("post", "/payment/create-order", T2, { planKey: "monthly" });
+      check("create-order → 503 payments_disabled", order.status === 503 && order.body.code === "payments_disabled", order.body);
+      const wh = await request(app2).post("/api/payment/webhook").set("content-type", "application/json").send("{}");
+      check("webhook → 404", wh.status === 404, wh.body);
+    } finally {
+      Object.assign(env, { RAZORPAY_KEY_ID: keep.id, RAZORPAY_KEY_SECRET: keep.secret, RAZORPAY_WEBHOOK_SECRET: keep.wh });
+    }
+  });
+});

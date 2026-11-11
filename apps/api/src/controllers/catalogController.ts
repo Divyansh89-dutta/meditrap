@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { Company } from "../models/Company.js";
 import { Medicine } from "../models/Medicine.js";
 import { Stockist } from "../models/Stockist.js";
+import { medicineSearchFilter } from "../services/medicineSearch.js";
 import { bustCatalog } from "../services/catalogCache.js";
 import { audit } from "../utils/audit.js";
 import { notFound } from "../utils/errors.js";
@@ -25,8 +26,8 @@ export async function listMedicines(req: Request, res: Response) {
   if (!(q.includeInactive && isAdminReq(req))) filter.active = true;
   if (q.company) filter.company = q.company;
   if (q.category) filter.category = containsRx(q.category);
-  if (q.search) filter.$or = [{ name: containsRx(q.search) }, { genericName: containsRx(q.search) }];
-  res.json(await paged(Medicine, filter, { page: q.page, limit: q.limit, sort: { name: 1 } }));
+  const where = q.search ? await medicineSearchFilter(q.search, filter) : filter;
+  res.json(await paged(Medicine, where, { page: q.page, limit: q.limit, sort: { name: 1 } }));
 }
 
 export async function createMedicine(req: Request, res: Response) {
@@ -43,6 +44,9 @@ export async function createMedicine(req: Request, res: Response) {
 export async function updateMedicine(req: Request, res: Response) {
   const b = req.body as { company?: string; stockists?: string[] } & Record<string, unknown>;
   const patch: Record<string, unknown> = { ...b };
+  // findByIdAndUpdate skips the model hooks: keep the indexed search copies in step by hand
+  if (typeof b.name === "string") patch.nameLower = b.name.trim().toLowerCase();
+  if (typeof b.genericName === "string") patch.genericLower = b.genericName.trim().toLowerCase();
   if (b.company) {
     const company = await Company.findById(b.company).select("name");
     if (!company) throw notFound("Company not found");

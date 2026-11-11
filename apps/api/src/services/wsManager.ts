@@ -60,6 +60,8 @@ interface Conn {
   expiry?: NodeJS.Timeout;
   frames: number;
   windowStart: number;
+  /** Set while this socket still counts against its IP's pre-auth budget. */
+  unauthIp?: string;
 }
 const conns = new Map<WebSocket, Conn>();
 const rooms = new Map<string, Set<Conn>>();
@@ -69,6 +71,17 @@ const MAX_ROOMS_PER_SOCKET = 20;
 const MAX_SOCKETS_PER_USER = 5;
 const HEARTBEAT_MS = 30_000;
 const PONG_GRACE_MS = 10_000;
+const MAX_UNAUTH_PER_IP = 20; // sockets that have connected but not yet authenticated, per client IP
+const unauthByIp = new Map<string, number>();
+const releaseUnauth = (c: Conn) => {
+  if (!c.unauthIp) return;
+  const n = (unauthByIp.get(c.unauthIp) ?? 1) - 1;
+  if (n <= 0) unauthByIp.delete(c.unauthIp); else unauthByIp.set(c.unauthIp, n);
+  c.unauthIp = undefined;
+};
+/** Behind Render's proxy the client is the last X-Forwarded-For entry (the same trust as Express's `trust proxy: 1`). */
+const clientIp = (req: IncomingMessage) =>
+  (isProd ? String(req.headers["x-forwarded-for"] ?? "").split(",").pop()?.trim() : "") || req.socket.remoteAddress || "unknown";
 const MAX_FRAMES_PER_10S = 60; // each join hits the DB; a legitimate client sends a handful
 
 const send = (ws: WebSocket, m: ServerMessage) => {
@@ -111,6 +124,11 @@ export function isUserInRoom(userId: unknown, room: string) {
   return false;
 }
 
+/** Closes every socket of a user (account deleted): the app sees 4001, fails to refresh, and signs out. */
+export function disconnectUser(userId: string) {
+  for (const c of [...(byUser.get(userId) ?? [])]) c.ws.close(4001, "account_deleted");
+}
+
 /** Sends to every socket of one user. */
 export function sendToUser(userId: string, payload: ServerMessage) {
   for (const c of byUser.get(userId) ?? []) send(c.ws, payload);
@@ -135,6 +153,7 @@ async function authenticateSocket(c: Conn, token: string) {
     mine.delete(oldest);
     oldest.ws.close(4009, "replaced");
   }
+  releaseUnauth(c);
   send(c.ws, { type: "authed" });
 }
 
@@ -219,8 +238,12 @@ export function initWebSocket(server: Server, opts: WsOptions = {}) {
     verifyClient: ({ origin }: { origin: string; req: IncomingMessage }) => !origin || !isProd || allowed.has(origin),
   });
 
-  wss.on("connection", (ws) => {
-    const c: Conn = { ws, alive: true, joined: new Map(), frames: 0, windowStart: Date.now() };
+  wss.on("connection", (ws, req) => {
+    // The Express rate limiters do not see WebSockets: cap how many unauthenticated sockets one IP can hold open.
+    const ip = clientIp(req);
+    if ((unauthByIp.get(ip) ?? 0) >= MAX_UNAUTH_PER_IP) return void ws.close(1013, "try_again_later");
+    unauthByIp.set(ip, (unauthByIp.get(ip) ?? 0) + 1);
+    const c: Conn = { ws, alive: true, joined: new Map(), frames: 0, windowStart: Date.now(), unauthIp: ip };
     conns.set(ws, c);
     const timer = setTimeout(() => { if (!c.user) ws.close(4008, "auth_timeout"); }, authTimeout);
     ws.on("pong", () => { c.alive = true; });
@@ -234,7 +257,7 @@ export function initWebSocket(server: Server, opts: WsOptions = {}) {
       });
     });
     ws.on("error", () => ws.terminate());
-    ws.on("close", () => { clearTimeout(timer); drop(c); });
+    ws.on("close", () => { clearTimeout(timer); releaseUnauth(c); drop(c); });
   });
 
   // Protocol-level ping every 30s; whoever has not answered 10s later is dead (phone left the network, app killed).

@@ -36,7 +36,9 @@ export async function createAd(req: Request, res: Response) {
   const mediaType = file.mimetype.startsWith("video/") ? "video" : "image";
   const up = await uploadToCloudinary(file.buffer, "ads", mediaType);
   try {
-    const ad = await Ad.create({ title, stockistId: stockist._id, stockistName: stockist.name, mediaType, mediaUrl: up.ref, expiresAt, createdBy: u._id });
+    const ad = await Ad.create({ title, stockistId: stockist._id, stockistName: stockist.name, mediaType, mediaUrl: up.ref, expiresAt, createdBy: u._id,
+      // Stockist ads are user-generated content shown to every user: they wait for an admin to switch them on.
+      isActive: u.role === "admin" });
     if (u.role === "admin") audit(req, "create", { id: ad._id, model: "Ad" });
     res.status(201).json({ success: true, data: present(ad.toObject() as Lean<IAd>) });
   } catch (e) {
@@ -57,7 +59,10 @@ export async function listAds(req: Request, res: Response) {
 
 export async function updateAd(req: Request, res: Response) {
   const ad = await ownedAd(req);
-  ad.set(req.body);
+  const body = req.body as Record<string, unknown>;
+  // Only admins moderate: a stockist must not be able to switch back on an ad an admin paused or has not approved.
+  if ("isActive" in body && req.user!.role !== "admin") throw forbidden("Only an administrator can activate or pause ads");
+  ad.set(body);
   await ad.save();
   res.json({ success: true, data: present(ad.toObject() as Lean<IAd>) });
 }

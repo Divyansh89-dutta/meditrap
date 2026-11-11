@@ -37,7 +37,7 @@ const schema = z
   .superRefine((v, ctx) => {
     if (v.NODE_ENV !== "production") return;
     const required = [
-      "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET", "REVENUECAT_WEBHOOK_AUTH", "REVENUECAT_SECRET_KEY",
+      "REVENUECAT_WEBHOOK_AUTH", "REVENUECAT_SECRET_KEY",
       "CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET",
       "SMTP_HOST", "SMTP_USER", "SMTP_PASS", "PUBLIC_URL",
     ] as const;

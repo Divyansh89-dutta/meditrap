@@ -176,6 +176,17 @@ describe("pre-auth limiters", () => {
     check("10 then 429", codes.slice(0, 10).every((c) => c === 200) && codes[10] === 429, codes);
   });
 
+  it("urgent requests: 5 per hour per user (each one pushes to every purchaser)", async () => {
+    const a = express();
+    a.use((req, _res, next) => { req.user = { _id: new mongoose.Types.ObjectId(req.header("x-uid")), role: "medical_owner" } as unknown as Express.Request["user"]; next(); });
+    a.post("/urgent", limiters.urgentCreateLimiter, (_q, r) => void r.status(201).json({}));
+    const u = new mongoose.Types.ObjectId().toHexString();
+    const out: number[] = [];
+    for (let i = 0; i < 7; i++) out.push((await request(a).post("/urgent").set("x-uid", u)).status);
+    check("5 x 201 then 429", out.join() === "201,201,201,201,201,429,429", out);
+    check("another user is unaffected", (await request(a).post("/urgent").set("x-uid", new mongoose.Types.ObjectId().toHexString())).status === 201);
+  });
+
   it("refresh is limited per token id, so users sharing one carrier IP do not block each other", async () => {
     const a = make();
     const tok = (jti: string) => jwt.sign({ jti }, "x".repeat(40));

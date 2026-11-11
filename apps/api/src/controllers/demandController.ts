@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import type { Types } from "mongoose";
 import { Demand } from "../models/Demand.js";
 import { DemandMessage } from "../models/DemandMessage.js";
+import { Stockist } from "../models/Stockist.js";
 import { SupplierDemand, type ISupplierDemand } from "../models/SupplierDemand.js";
 import type { UserDoc } from "../models/User.js";
 import { getCatalog } from "../services/catalogCache.js";
@@ -78,9 +79,11 @@ export async function getDemand(req: Request, res: Response) {
   }
   if (u.role !== "admin" && String(demand.purchaserId) !== String(u._id)) throw notFound("Demand not found");
 
-  const supplierDemands = await SupplierDemand.find({ originalDemandId: id })
-    .populate("stockistId", "name contactPerson phone address.city address.state")
-    .lean();
+  const slices = await SupplierDemand.find({ originalDemandId: id }).lean();
+  // Resolved by hand, not populate(): a deleted stockist would populate to null and break every client that reads `.name`.
+  const stockists = await Stockist.find({ _id: { $in: slices.map((s) => s.stockistId) } }).select("name contactPerson phone address.city address.state").lean();
+  const byId = new Map(stockists.map((s) => [String(s._id), s]));
+  const supplierDemands = slices.map((s) => ({ ...s, stockistId: byId.get(String(s.stockistId)) ?? { _id: s.stockistId, name: "Deleted stockist" } }));
   res.json({ success: true, data: { ...demand, supplierDemands } });
 }
 

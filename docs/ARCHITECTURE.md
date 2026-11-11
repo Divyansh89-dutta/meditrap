@@ -45,7 +45,7 @@ Layers (API): `routes` (wiring only) → `controllers` (HTTP in/out) → `servic
 - **Rooms:** `{type:"join", room:"demand:<demandId>", stockistId?}` or `{room:"urgent:<requestId>"}`. Access uses the same functions as the REST chat endpoints (`services/chatAccess.ts`) and the subscription gate is re-checked on every join. A demand chat is one thread per pharmacy-stockist pair, so the server maps the join to a thread key (`demand:<supplierDemandId>`); one stockist never receives another stockist's thread.
 - **Server frames:** `authed`, `joined {room,key}`, `left`, `pong`, `chat:message {room:key, message}`, `error {code,message,room?}`.
 - **Liveness:** the server pings every 30 s and drops sockets that do not answer within 10 s; the app sends `{type:"ping"}` every 25 s and reconnects if no `pong` arrives. Reconnect backoff 1, 2, 4, 8 ... 30 s. The app disconnects in the background and reconnects on foreground.
-- **Limits:** 8 KB frames, 60 frames per 10 s per socket, 20 rooms per socket.
+- **Limits:** 8 KB frames, 60 frames per 10 s per socket, 20 rooms per socket, 5 sockets per user, and at most 20 not-yet-authenticated sockets per client IP (the Express rate limiters do not see WebSockets). Deleting an account closes its sockets.
 - **Scaling:** rooms are in process memory, which is right for one instance. More than one instance needs a pub/sub behind `broadcastToRoom`.
 
 ## Push notifications
@@ -55,11 +55,12 @@ Expo's push service (it delivers through FCM and APNs), via `expo-server-sdk` in
 - **Tokens:** the app registers with `POST /user/push-token` after sign-in and removes the device with `DELETE /user/push-token` on sign-out. A token belongs to one account at a time: registering it moves it off any other account (shared or resold phones). Max 5 devices per account.
 - **Events:** new demand (matched stockists), demand status change (pharmacy), new urgent request (active purchasers), urgent accepted / completed / cancelled (the other party), chat messages (the other side; skipped while they have that chat open over the WebSocket), account approved or declined (pharmacy, purchaser, stockist, staff), announcements (target roles).
 - **Payload:** `data` is `{type: "demand"|"urgent"|"announcement"|"payment"|"account", id?}`; the app maps it to a screen in `routeForNotification.ts`. Chat pushes show the first 90 characters of the message on the lock screen.
-- **Not built:** subscription-expiry reminders (needs a scheduler), delivery receipts (only the send ticket is checked).
+- **Dead tokens:** accepted tickets are remembered (`PushTicket`, 2-day TTL); every 30 minutes the server asks Expo for the receipts and deletes the tokens of uninstalled apps (`DeviceNotRegistered` is reported mostly in receipts, not tickets).
+- **Not built:** subscription-expiry reminders (needs a scheduler).
 
 ## Uploads
 
-multer (memory, magic-byte sniffing) → `optimizeUpload` → Cloudinary (private/authenticated). `optimizeUpload` re-encodes every image with `sharp`: auto-rotate, fit inside a preset, strip all metadata (GPS, camera), then WebP (profile 512 px, ads 1080 px) or high-quality JPEG (licence/ID scans, 2048 px, so they stay zoomable for verification). Videos pass through. Response headers `X-Original-Size` / `X-Optimized-Size` show the saving. Undecodable images get a 400.
+multer (memory, magic-byte sniffing) → `optimizeUpload` → Cloudinary (private/authenticated). `optimizeUpload` re-encodes every image with `sharp`: auto-rotate, fit inside a preset, strip all metadata (GPS, camera), then WebP (profile 512 px, ads 1080 px) or high-quality JPEG (licence/ID scans, 2048 px, so they stay zoomable for verification). Videos pass through (max 20 MB, at most 3 uploads in flight at once; a 4th gets `503 busy`, because uploads are held in memory). Response headers `X-Original-Size` / `X-Optimized-Size` show the saving. Undecodable images get a 400.
 
 ## Rate limits
 
@@ -81,6 +82,8 @@ Four collections back five roles: `User` (medical_owner, admin), `Stockist`, `Pu
 | Ads / announcements | read | read (+ stats) | read | read | manage |
 | Payments / billing | ✔ | – (free) | ✔ | – | verify |
 | Admin console | – | – | – | – | ✔ |
+
+Stockist-created ads are saved paused and go live only when an admin switches them on; only admins can change `isActive`. Urgent requests are capped at 5 per hour per pharmacy (each one pushes to every active purchaser). Medicine search uses an indexed prefix match on lower-cased copies of the names and falls back to a contains-search only when nothing starts with the text. Announcement read state lives in its own collection (`AnnouncementRead`).
 
 Subscription gate (`requireActiveAccount`): applies to medical_owner and purchaser (90-day trial, then paid); stockists and staff need approval, not payment. Admin-pending accounts get `403` with a `code` the app turns into a status screen. Every state change the gate makes is a conditional database update (never a save of the copy it loaded), so a payment landing mid-request cannot be overwritten; an account stuck at `pending_payment` with a future end date is repaired on the next request. Logs (`EventLog`, `AdminAudit`) expire after 12 months via TTL indexes, matching the privacy policy.
 
@@ -140,7 +143,7 @@ Copy `apps/api/.env.example` to `apps/api/.env`.
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | always | ≥32 random chars, different |
 | `FRONTEND_URL` | prod | CORS allow-list (comma-separated origins) |
 | `PUBLIC_URL` | prod | this API's own public URL; the password-reset email links to `<PUBLIC_URL>/reset-password`, a small page that opens the app |
-| `RAZORPAY_KEY_ID/_SECRET/_WEBHOOK_SECRET` | prod | direct sales + debug testing |
+| `RAZORPAY_KEY_ID/_SECRET/_WEBHOOK_SECRET` | optional | direct sales + debug testing. Unset = direct payments answer `503 payments_disabled` and the webhook `404`; store billing is unaffected |
 | `REVENUECAT_SECRET_KEY`, `REVENUECAT_WEBHOOK_AUTH` | prod | store billing |
 | `CLOUDINARY_*` | prod | document uploads |
 | `SMTP_*` | prod | reset mail; in dev the mail text is logged instead |

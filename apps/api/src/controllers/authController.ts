@@ -209,11 +209,11 @@ const GENERIC_RESET = "If an account exists for that email, a reset link has bee
 
 export async function forgotPassword(req: Request, res: Response) {
   const { email, role } = req.body as { email: string; role: Role };
-  try {
-    await requestPasswordReset(email, role);
-  } catch (e) {
-    console.error("[auth] reset email failed:", e instanceof Error ? e.message : e); // never reveal to caller
-  }
+  // Answer at once and do the work afterwards: the lookup and the SMTP send take longer for a real account, so waiting
+  // for them would reveal which emails exist (timing) and let a slow mail server hang the request.
+  void requestPasswordReset(email, role).catch((e: unknown) =>
+    console.error("[auth] reset email failed:", e instanceof Error ? e.message : e), // never reveal to caller
+  );
   res.json({ success: true, message: GENERIC_RESET });
 }
 

@@ -1,6 +1,7 @@
 import { jest } from "@jest/globals";
 import type { Express } from "express";
-import { M, check, client, loadApp, login, mk, pw, startDb, stopDb, token } from "./helpers.js";
+import request from "supertest";
+import { M, check, client, jpeg, loadApp, login, mk, pw, startDb, stopDb, token } from "./helpers.js";
 
 // No network in tests: Cloudinary is stubbed (signing is deterministic, deletes are recorded).
 const deleted: string[] = [];
@@ -158,6 +159,17 @@ describe("ads", () => {
     check("other stockist blocked", (await api("patch", `/ads/${adId}`, T.s2, { isActive: false })).status === 403 && (await api("delete", `/ads/${adId}`, T.s2)).status === 403);
     check("owner edits", (await api("patch", `/ads/${adId}`, T.s1, { title: "Sale 2" })).body.data.title === "Sale 2");
   });
+  it("moderation: stockist ads start paused, and only an admin can switch ads on or off", async () => {
+    const posted = await request(app).post("/api/ads").set("Authorization", `Bearer ${T.s1}`).field("title", "Fresh stock").attach("media", jpeg, { filename: "a.jpg", contentType: "image/jpeg" });
+    check("stockist can create", posted.status === 201, posted.body);
+    check("…but it is NOT live", posted.body.data.isActive === false, posted.body.data);
+    const id = posted.body.data._id;
+    check("it is hidden from other users", (await api("get", "/ads", T.o1)).body.data.every((a: { _id: string }) => a._id !== id));
+    check("the stockist cannot publish it themselves", (await api("patch", `/ads/${id}`, T.s1, { isActive: true })).status === 403);
+    check("nor re-enable an ad an admin paused", (await api("patch", `/ads/${adId}`, T.s1, { isActive: true })).status === 403);
+    check("the admin approves it", (await api("patch", `/ads/${id}`, T.admin, { isActive: true })).body.data.isActive === true);
+    check("now visible", (await api("get", "/ads", T.o1)).body.data.some((a: { _id: string }) => a._id === id));
+  });
 });
 
 describe("announcements", () => {
@@ -169,6 +181,24 @@ describe("announcements", () => {
     check("not to others", (await api("get", "/announcements", T.s1)).body.total === 0 && (await api("patch", `/announcements/${id}/read`, T.s1)).status === 404);
     check("mark read", (await api("patch", `/announcements/${id}/read`, T.o1)).status === 200 && (await api("get", "/announcements", T.o1)).body.data[0].isRead === true && (await api("get", "/announcements?unread=true", T.o1)).body.total === 0);
     check("admin deletes", (await api("delete", `/announcements/${id}`, T.admin)).status === 200);
+  });
+});
+
+describe("announcement read state (separate collection)", () => {
+  it("unread filter, idempotent mark-read, per-user, cleaned up on delete", async () => {
+    const created = await api("post", "/announcements", T.admin, { title: "Reads", message: "m", targetRoles: ["medical_owner"] });
+    const id = created.body.data._id;
+    const unread = async (tk: string) => (await api("get", "/announcements?unread=true", tk)).body.data.map((a: { _id: string }) => a._id);
+    check("starts unread for the owner", (await unread(T.o1)).includes(id));
+    check("mark read twice is fine", (await api("patch", `/announcements/${id}/read`, T.o1)).status === 200 && (await api("patch", `/announcements/${id}/read`, T.o1)).status === 200);
+    check("gone from the owner's unread list", !(await unread(T.o1)).includes(id));
+    check("…and shown as read to them", (await api("get", "/announcements", T.o1)).body.data.find((a: { _id: string }) => a._id === id).isRead === true);
+    check("another user still has it unread (per-user state)", (await unread(T.o2)).includes(id));
+    check("a stockist (not a target role) cannot mark it", (await api("patch", `/announcements/${id}/read`, T.s1)).status === 404);
+    check("no reader ids leak", !JSON.stringify((await api("get", "/announcements", T.o1)).body).includes(String(o1._id)));
+    check("one row per reader", (await M.AnnouncementRead.countDocuments({ announcementId: id })) === 1);
+    await api("delete", `/announcements/${id}`, T.admin);
+    check("deleting the announcement removes its read rows", (await M.AnnouncementRead.countDocuments({ announcementId: id })) === 0);
   });
 });
 

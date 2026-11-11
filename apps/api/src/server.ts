@@ -4,6 +4,8 @@ import { connectDB, disconnectDB, ensureIndexes } from "./config/db.js";
 import { env, isProd } from "./config/env.js";
 import { ensureRateLimitIndex } from "./utils/rateLimitCleanup.js";
 import { createApp } from "./app.js";
+import { backfillMedicineSearch } from "./services/medicineSearch.js";
+import { checkPushReceipts } from "./services/pushService.js";
 import { closeWebSocket, initWebSocket } from "./services/wsManager.js";
 
 let server: Server | undefined;
@@ -28,9 +30,12 @@ async function main() {
   initSentry();
   await connectDB();
   await ensureIndexes();
+  await backfillMedicineSearch();
   if (isProd) await ensureRateLimitIndex(); // only prod uses the Mongo store
   server = createApp().listen(env.PORT, () => console.log(`[server] listening on :${env.PORT} (${env.NODE_ENV})`));
   initWebSocket(server);
+  // Prune push tokens of uninstalled apps (Expo reports them in receipts ~15 min after sending).
+  setInterval(() => void checkPushReceipts().catch((e) => console.error("[push] receipt job failed:", e)), 30 * 60_000).unref();
   server.keepAliveTimeout = 65_000; // above Render's 60s proxy idle timeout
 }
 

@@ -8,7 +8,6 @@ export interface IAnnouncement {
   targetRoles: Role[];
   isActive: boolean;
   createdBy: Types.ObjectId;
-  readBy: Types.ObjectId[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -22,7 +21,6 @@ const announcementSchema = new Schema<IAnnouncement>(
     targetRoles: { type: [{ type: String, enum: ROLES }], default: ["medical_owner", "purchaser", "stockist"], index: true },
     isActive: { type: Boolean, default: true, index: true },
     createdBy: { type: Schema.Types.ObjectId, required: true },
-    readBy: { type: [Schema.Types.ObjectId], default: [] },
   },
   { timestamps: true },
 );

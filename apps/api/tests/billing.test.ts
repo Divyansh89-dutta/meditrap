@@ -256,3 +256,16 @@ describe("a failed event is not lost (idempotency lock is released on failure)",
     check("marked done", !!(await M.BillingEvent.findOne({ eventId: e.id }))?.doneAt);
   });
 });
+
+describe("refunds cannot be undone by a late event", () => {
+  it("an older RENEWAL for a refunded transaction does not re-grant access", async () => {
+    const { u, uid } = await owner("refunded@x.com");
+    await hook(ev({ app_user_id: uid, transaction_id: "tx_ref", type: "INITIAL_PURCHASE" }));
+    await hook(ev({ app_user_id: uid, transaction_id: "tx_ref", type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT" }));
+    check("access ended", (await M.User.findById(u._id))!.subscriptionEndDate!.getTime() <= Date.now());
+    check("payment marked refunded", (await M.Payment.findOne({ orderId: "rc_tx_ref" }))?.status === "refunded");
+    const late = await hook(ev({ app_user_id: uid, transaction_id: "tx_ref", type: "RENEWAL" })); // delivered late, new event id
+    check("ignored", late.body.result === "ignored", late.body);
+    check("still ended", (await M.User.findById(u._id))!.subscriptionEndDate!.getTime() <= Date.now());
+  });
+});

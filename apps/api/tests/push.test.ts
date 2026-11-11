@@ -1,6 +1,6 @@
-import { Expo, type ExpoPushMessage, type ExpoPushTicket } from "expo-server-sdk";
+import { Expo, type ExpoPushMessage, type ExpoPushReceipt, type ExpoPushTicket } from "expo-server-sdk";
 import { M, check, client, loadApp, mk, startDb, stopDb, token } from "./helpers.js";
-import { __setPushTransportForTests, sendPushNotifications, sendToRole } from "../src/services/pushService.js";
+import { __setPushTransportForTests, checkPushReceipts, sendPushNotifications, sendToRole } from "../src/services/pushService.js";
 
 let api: ReturnType<typeof client>;
 let T: Record<string, string>;
@@ -11,13 +11,24 @@ const sent: ExpoPushMessage[] = [];
 let dead = new Set<string>();
 let failSending = false;
 const real = new Expo();
+let ticketSeq = 0;
+const ticketToken = new Map<string, string>(); // ticket id -> device token, to build receipts
+let receiptDead = new Set<string>(); // tokens whose receipt says DeviceNotRegistered
 const fake = {
   chunkPushNotifications: (m: ExpoPushMessage[]) => real.chunkPushNotifications(m),
   sendPushNotificationsAsync: async (m: ExpoPushMessage[]): Promise<ExpoPushTicket[]> => {
     if (failSending) throw new Error("expo is down");
     sent.push(...m);
-    return m.map((x) => (dead.has(String(x.to)) ? { status: "error", message: "gone", details: { error: "DeviceNotRegistered" } } : { status: "ok", id: "t" }));
+    return m.map((x) => {
+      if (dead.has(String(x.to))) return { status: "error", message: "gone", details: { error: "DeviceNotRegistered" } } as ExpoPushTicket;
+      const id = `tk-${++ticketSeq}`;
+      ticketToken.set(id, String(x.to));
+      return { status: "ok", id } as ExpoPushTicket;
+    });
   },
+  chunkPushNotificationReceiptIds: (ids: string[]) => [ids],
+  getPushNotificationReceiptsAsync: async (ids: string[]): Promise<Record<string, ExpoPushReceipt>> =>
+    Object.fromEntries(ids.filter((id) => !id.startsWith("tk-pending")).map((id) => [id, receiptDead.has(ticketToken.get(id) ?? "") ? ({ status: "error", message: "gone", details: { error: "DeviceNotRegistered" } } as ExpoPushReceipt) : ({ status: "ok" } as ExpoPushReceipt)])),
 };
 /** Pushes are fire-and-forget; wait until the expected number arrived (or fail with what did). */
 const until = async (n: number, ms = 3000) => {
@@ -27,7 +38,7 @@ const until = async (n: number, ms = 3000) => {
 };
 const quiet = async (ms = 250) => { const n = sent.length; await new Promise((r) => setTimeout(r, ms)); return sent.length === n; };
 const to = (t: string) => sent.filter((s) => s.to === t);
-const reset = () => { sent.length = 0; dead = new Set(); failSending = false; };
+const reset = () => { sent.length = 0; dead = new Set(); receiptDead = new Set(); failSending = false; };
 
 let s1Id: string, s2Id: string;
 beforeAll(async () => {
@@ -100,6 +111,25 @@ describe("pushService", () => {
     await new Promise((r) => setTimeout(r, 200));
     check("s2's dead token is gone, s1's stays", (await M.Stockist.findOne({ email: "s2@x.com" }))!.pushTokens.length === 0 && (await M.Stockist.findOne({ email: "s1@x.com" }))!.pushTokens.length === 1);
   });
+  it("receipts: a token reported DeviceNotRegistered in the receipt (not the ticket) is removed later", async () => {
+    await M.PushTicket.deleteMany({});
+    await M.Stockist.updateOne({ email: "s1@x.com" }, { pushTokens: [TK.s1] });
+    await M.Stockist.updateOne({ email: "s2@x.com" }, { pushTokens: [TK.s2] });
+    await sendToRole("stockist", "Hello", "world");
+    await until(2);
+    await new Promise((r) => setTimeout(r, 150));
+    check("both accepted tickets were remembered", (await M.PushTicket.countDocuments()) === 2);
+    await M.PushTicket.create({ ticketId: "tk-pending-1", token: TK.o1 }); // Expo has no receipt for this one yet
+
+    check("too fresh: nothing is looked up before the minimum age", (await checkPushReceipts(60_000)).checked === 0);
+    receiptDead = new Set([TK.s2]); // the app behind s2 was uninstalled
+    const r = await checkPushReceipts(0);
+    check("2 resolved, 1 token removed", r.checked === 2 && r.removed === 1, r);
+    check("s2's dead token is gone, s1's stays", (await M.Stockist.findOne({ email: "s2@x.com" }))!.pushTokens.length === 0 && (await M.Stockist.findOne({ email: "s1@x.com" }))!.pushTokens.includes(TK.s1));
+    check("resolved tickets deleted, the pending one kept for the next run", (await M.PushTicket.countDocuments()) === 1 && !!(await M.PushTicket.exists({ ticketId: "tk-pending-1" })));
+    await M.Stockist.updateOne({ email: "s2@x.com" }, { pushTokens: [TK.s2] });
+  });
+
   it("never throws, and a push outage does not fail the request", async () => {
     failSending = true;
     const r = await api("post", "/urgent-request", T.o1, { items: [{ name: "Insulin", quantity: 1 }] });

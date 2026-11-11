@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Types } from "mongoose";
-import { need } from "../config/env.js";
+import { env, need } from "../config/env.js";
 import { getRazorpay } from "../config/razorpay.js";
 import { getPlan, isPlanKey, type PlanKey } from "../config/subscriptionPlans.js";
 import { canTransition, Payment, type PaymentDoc, type PaymentState } from "../models/Payment.js";
@@ -32,7 +32,13 @@ export interface OrderResponse {
 }
 
 // ---------------------------------------------------------------- create order
+/** Razorpay is optional (store billing is the main path). Without its keys, direct payments are simply off. */
+const requireRazorpay = () => {
+  if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) throw new HttpError(503, "Direct payments are not available.", "payments_disabled");
+};
+
 export async function createOrder(account: AccountDoc, role: Role, planKey: PlanKey): Promise<OrderResponse> {
+  requireRazorpay();
   const acct = account as SubscriptionDoc;
   if (acct.accountStatus === "rejected") throw forbidden("Your account has been rejected. Please contact support.", "account_rejected");
   if (acct.accountStatus === "pending_admin_verification")
@@ -132,6 +138,7 @@ async function capture(payment: PaymentDoc, paymentId: string, source: Source, s
 export async function verifyPayment(
   userId: Types.ObjectId, input: { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string },
 ) {
+  requireRazorpay();
   const payment = await Payment.findOne({ orderId: input.razorpay_order_id });
   // Same answer for "no such order" and "someone else's order": don't reveal which exists.
   if (!payment || String(payment.userId) !== String(userId)) throw notFound("Order not found");
@@ -163,6 +170,7 @@ const transition = (p: PaymentDoc, to: PaymentState) => canTransition(p.status, 
 
 /** Throws only for transient failures (so Razorpay retries); everything else is acknowledged. */
 export async function handleWebhook(raw: Buffer, signature: string | undefined): Promise<void> {
+  if (!env.RAZORPAY_WEBHOOK_SECRET) throw new HttpError(404, "Not found", "not_found"); // not configured: behave as if the route does not exist
   if (!verifyWebhookSignature(raw, signature)) throw new HttpError(400, "Invalid webhook signature", "signature_invalid");
   const ev = JSON.parse(raw.toString("utf8")) as RzEvent;
   const pay = ev.payload?.payment?.entity;
