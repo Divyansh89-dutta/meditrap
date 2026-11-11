@@ -1,5 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useAuthStore } from "@store/authStore";
+import { analytics, AnalyticsEvents } from "@utils/analytics";
 import { api } from "../client";
 import { isApiError } from "../errors";
 import { multipart, toFormData, type PickedImage } from "../form";
@@ -22,11 +23,13 @@ export function useLogin() {
       try {
         const { data } = await api.post<SessionResponse>("/auth/login", { ...v, email: v.email.trim().toLowerCase() });
         await useAuthStore.getState().setSession({ accessToken: data.accessToken, refreshToken: data.refreshToken, user: data.user, role: v.role, access: (data.access as AccessInfo | undefined) ?? null });
+        analytics.track(AnalyticsEvents.LOGIN, { role: v.role });
         return { gate: useAuthStore.getState().gate };
       } catch (e) {
         if (isApiError(e) && e.status === 403 && typeof e.data.accessToken === "string" && typeof e.data.refreshToken === "string") {
           const gate = GATE_FOR_CODE[e.code] ?? "payment";
           await useAuthStore.getState().setSession({ accessToken: e.data.accessToken, refreshToken: e.data.refreshToken, user: (e.data.user ?? { _id: "" }) as AccountUser, role: v.role, gate });
+          analytics.track(AnalyticsEvents.LOGIN, { role: v.role, gate });
           return { gate };
         }
         throw e;
@@ -53,6 +56,7 @@ export function useSignup(kind: SignupKind) {
     mutationFn: async ({ fields, files }: SignupInput): Promise<SignupResult> => {
       const form = await toFormData(fields, files);
       const { data } = await api.post<SessionResponse & { message: string }>(PATH[kind], form, multipart);
+      analytics.track(AnalyticsEvents.SIGN_UP, { role: ROLE[kind] });
       if (data.accessToken) {
         await useAuthStore.getState().setSession({ accessToken: data.accessToken, refreshToken: data.refreshToken, user: data.user, role: ROLE[kind], access: data.access ?? null });
         return { signedIn: true, message: data.message };
@@ -67,6 +71,7 @@ export function useLogout() {
     mutationFn: async () => {
       const { refreshToken } = useAuthStore.getState();
       // Best effort: revoke server-side, but always sign out locally even if offline.
+      analytics.track(AnalyticsEvents.LOGOUT);
       if (refreshToken) await api.post("/auth/logout", { refreshToken }).catch(() => undefined);
     },
     onSettled: async () => {

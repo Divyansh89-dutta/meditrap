@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Platform } from "react-native";
 import { api } from "@api/client";
 import { useAuthStore } from "@store/authStore";
+import { analytics, AnalyticsEvents } from "@utils/analytics";
 import { toast } from "@ui";
 import { registerForPush } from "./registerPush";
 import { routeForNotification } from "./routeForNotification";
@@ -35,11 +36,13 @@ export function usePushNotifications() {
     if (!authed || !native) return;
     const open = (r: Notifications.NotificationResponse | null) => {
       if (!r) return;
+      const type = (r.notification.request.content.data as Record<string, unknown> | undefined)?.type;
+      analytics.track(AnalyticsEvents.NOTIFICATION_TAPPED, { screen: typeof type === "string" ? type : "unknown" });
       const href = routeForNotification(role, r.notification.request.content.data as Record<string, unknown> | undefined);
       if (href) router.push(href);
     };
     open(Notifications.getLastNotificationResponse()); // app launched by tapping a notification
-    const received = Notifications.addNotificationReceivedListener((n) => toast.info(n.request.content.title ?? "Meditrap", { message: n.request.content.body ?? undefined }));
+    const received = Notifications.addNotificationReceivedListener((n) => { analytics.track(AnalyticsEvents.NOTIFICATION_RECEIVED); toast.info(n.request.content.title ?? "Meditrap", { message: n.request.content.body ?? undefined }); });
     const tapped = Notifications.addNotificationResponseReceivedListener(open);
     return () => { received.remove(); tapped.remove(); };
   }, [authed, role, router]);

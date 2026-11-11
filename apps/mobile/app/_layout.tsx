@@ -5,7 +5,8 @@ import * as Sentry from "@sentry/react-native";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { AppState } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { queryClient } from "@api/queryClient";
@@ -14,6 +15,7 @@ import { OfflineBanner } from "@features/network/OfflineBanner";
 import { useAuthStore } from "@store/authStore";
 import { ThemeProvider, useTheme } from "@theme";
 import { ToastHost } from "@ui";
+import { analytics, AnalyticsEvents } from "@utils/analytics";
 import "@utils/sentry"; // initialises Sentry (no-op without a DSN)
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -40,6 +42,26 @@ function RootLayout() {
   const status = useAuthStore((s) => s.status);
   const user = useAuthStore((s) => s.user);
   const role = useAuthStore((s) => s.role);
+  const access = useAuthStore((s) => s.access);
+  const wasAuthed = useRef(false);
+
+  // Analytics: init once, app open/background. All calls are no-ops without a Mixpanel token.
+  useEffect(() => {
+    void analytics.init().then(() => analytics.track(AnalyticsEvents.APP_OPEN));
+    const sub = AppState.addEventListener("change", (s) => { if (s === "background") analytics.track(AnalyticsEvents.APP_BACKGROUND); });
+    return () => sub.remove();
+  }, []);
+  // Identify by internal id only; properties are non-identifying (no email/phone/name).
+  useEffect(() => {
+    if (!user?._id) { if (wasAuthed.current && status === "anonymous") analytics.reset(); wasAuthed.current = false; return; }
+    wasAuthed.current = true;
+    analytics.identify(user._id);
+    analytics.setUserProperties({
+      role: role ?? undefined,
+      plan: access?.subscriptionPlan ?? (access?.trial?.active ? "trial" : "none"),
+      accountAgeDays: user.createdAt ? Math.floor((Date.now() - new Date(user.createdAt).getTime()) / 86_400_000) : undefined,
+    });
+  }, [user?._id, user?.createdAt, role, access, status]);
 
   useEffect(() => { Sentry.setUser(user ? { id: user._id, email: user.email, role: role ?? undefined } : null); }, [user, role]);
   useEffect(() => { void bootstrapSession(); }, []);

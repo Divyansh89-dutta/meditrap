@@ -1,10 +1,12 @@
 import { Redirect, Stack, useSegments } from "expo-router";
+import { useEffect } from "react";
 import { View } from "react-native";
 import { useBillingIdentity } from "@features/billing/useBillingIdentity";
 import { usePushNotifications } from "@features/notifications/usePushNotifications";
 import { PaymentRequiredGate } from "@features/payment/PaymentRequiredGate";
 import { useMe } from "@api/hooks/useUser";
 import { useAuthStore } from "@store/authStore";
+import { analytics, AnalyticsEvents } from "@utils/analytics";
 import { useTheme } from "@theme";
 
 /**
@@ -21,6 +23,7 @@ export default function AppLayout() {
   const segments = useSegments() as string[];
   useMe(); // keeps account state (and so the gate) fresh
   usePushNotifications();
+  useEffect(() => { if (role) analytics.track(AnalyticsEvents.VIEW_DASHBOARD, { role }); }, [role]); // once per sign-in
   useBillingIdentity();
 
   const leaf = segments[segments.length - 1];

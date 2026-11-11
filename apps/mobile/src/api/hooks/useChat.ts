@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useAuthStore } from "@store/authStore";
+import { analytics, AnalyticsEvents } from "@utils/analytics";
 import { api } from "../client";
 import { queryClient } from "../queryClient";
 import type { ChatMessage, Paged, Role } from "../types";
@@ -43,6 +44,7 @@ export function useSendMessage(scope: ChatScope) {
       if (prev?.pages[0]) queryClient.setQueryData<Cache>(keyOf(scope), { ...prev, pages: [{ ...prev.pages[0], data: [temp, ...prev.pages[0].data] }, ...prev.pages.slice(1)] });
       return { prev };
     },
+    onSuccess: () => analytics.track(AnalyticsEvents.SEND_CHAT_MESSAGE, { chatType: scope.kind }),
     onError: (_e, _t, ctx) => { if (ctx?.prev) queryClient.setQueryData(keyOf(scope), ctx.prev); },
     onSettled: () => queryClient.invalidateQueries({ queryKey: keyOf(scope) }),
   });

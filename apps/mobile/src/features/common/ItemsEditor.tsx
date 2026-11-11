@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated, { FadeInDown, FadeOutRight, LinearTransition } from "react-native-reanimated";
 import { useMedicines } from "@api/hooks/useCatalog";
 import { useTheme } from "@theme";
 import { haptic } from "@utils/haptics";
+import { analytics, AnalyticsEvents } from "@utils/analytics";
 import { useDebounce } from "@utils/useDebounce";
 import { Button, Icon, IconButton, Input, Text } from "@ui";
 
@@ -13,6 +14,8 @@ export const newItem = (): EditorItem => ({ id: `${Date.now()}-${Math.random().t
 function Suggestions({ query, onPick }: { query: string; onPick: (name: string) => void }) {
   const t = useTheme();
   const q = useDebounce(query.trim(), 300);
+  const settled = useDebounce(query.trim(), 1000); // analytics only: one event per finished search, not per pause
+  useEffect(() => { if (settled.length >= 2) analytics.track(AnalyticsEvents.SEARCH_MEDICINE, { query: settled.toLowerCase() }); }, [settled]);
   const { items } = useMedicines(q, { enabled: q.length >= 2, limit: 6 });
   if (q.length < 2 || items.length === 0) return null;
   return (

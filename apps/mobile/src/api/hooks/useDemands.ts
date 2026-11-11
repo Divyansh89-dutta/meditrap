@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "../client";
+import { analytics, AnalyticsEvents } from "@utils/analytics";
 import { recordPositiveEvent } from "@utils/reviewPrompt";
 import { queryClient } from "../queryClient";
 import type { Demand, DemandDetail, StockistDemandDetail, SupplierDemand, SupplierStatus } from "../types";
@@ -20,7 +21,7 @@ export interface CreateDemandInput { lines: { name: string; qty: number }[]; not
 export const useCreateDemand = () =>
   useMutation({
     mutationFn: async (v: CreateDemandInput) => (await api.post<{ message: string; data: { demand: Demand; suppliersInvolved: number; unfulfilledItems: { name: string }[] } }>("/demand", v)).data,
-    onSuccess: bust,
+    onSuccess: (_d, v) => { analytics.track(AnalyticsEvents.CREATE_DEMAND, { itemCount: v.lines.length }); return bust(); },
   });
 
 export const useSupplierStatus = () =>

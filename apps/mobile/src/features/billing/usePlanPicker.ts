@@ -1,12 +1,13 @@
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "@api/client";
 import { errorMessage } from "@api/errors";
 import { useCreateOrder, usePlans } from "@api/hooks/usePayment";
 import { refreshMe } from "@api/hooks/useUser";
 import type { Plan } from "@api/types";
 import { useAuthStore } from "@store/authStore";
+import { analytics, AnalyticsEvents } from "@utils/analytics";
 import { formatINR } from "@utils/format";
 import { toast } from "@ui";
 import { billingMode } from "./mode";
@@ -31,6 +32,8 @@ export function usePlanPicker() {
   const router = useRouter();
   const [selected, setSelected] = useState<Plan["key"]>(BEST_PLAN);
   const [paying, setPaying] = useState(false);
+
+  useEffect(() => { analytics.track(AnalyticsEvents.SUBSCRIPTION_SCREEN_VIEW); }, []);
 
   const razorpayPlans = usePlans();
   const createOrder = useCreateOrder();
@@ -71,7 +74,8 @@ export function usePlanPicker() {
     return active;
   };
 
-  const goOn = () => {
+  const goOn = (plan?: Plan["key"]) => {
+    if (plan) analytics.track(AnalyticsEvents.COMPLETE_PAYMENT, { plan, price: chosen?.priceLabel }); // not for "restore"
     toast.success("Payment received");
     if (useAuthStore.getState().gate === "verification") router.replace({ pathname: "/payment-pending", params: { celebrate: "1" } });
     else router.replace("/");
@@ -79,6 +83,7 @@ export function usePlanPicker() {
 
   const pay = async () => {
     if (!chosen || paying) return;
+    analytics.track(AnalyticsEvents.START_PAYMENT, { plan: chosen.key });
     if (billingMode === "razorpay") {
       createOrder.mutate(chosen.key, {
         onSuccess: (o) => router.push({ pathname: "/payment", params: { orderId: o.orderId, amount: String(o.amount), currency: o.currency, keyId: o.keyId, planKey: o.plan.key, planLabel: o.plan.label } }),
@@ -91,7 +96,7 @@ export function usePlanPicker() {
     try {
       await waitForIdentity();
       if ((await purchase(chosen.pkg)) === "cancelled") return;
-      if (await finish()) goOn();
+      if (await finish()) goOn(chosen.key);
       else toast.info("Purchase received", { message: "We're confirming it with the store. This usually takes a minute." });
     } catch (e) {
       toast.error("Payment didn't complete", { message: errorMessage(e, "You have not been charged. If you were, tap Restore purchases.") });

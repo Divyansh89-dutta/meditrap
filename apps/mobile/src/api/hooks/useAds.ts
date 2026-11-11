@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+import { analytics, AnalyticsEvents } from "@utils/analytics";
 import { api } from "../client";
 import { multipart, toFormData, type PickedImage } from "../form";
 import { queryClient } from "../queryClient";
@@ -18,4 +19,7 @@ export const useCreateAd = () =>
 export const useUpdateAd = () => useMutation({ mutationFn: async ({ id, ...b }: { id: string; isActive?: boolean; title?: string }) => (await api.patch(`/ads/${id}`, b)).data, onSuccess: bust });
 export const useDeleteAd = () => useMutation({ mutationFn: async (id: string) => (await api.delete(`/ads/${id}`)).data, onSuccess: bust });
 /** Fire-and-forget counters. */
-export const trackAd = (id: string, kind: "click" | "impression") => void api.post(`/ads/${id}/${kind}`).catch(() => undefined);
+export const trackAd = (id: string, kind: "click" | "impression") => {
+  if (kind === "click") analytics.track(AnalyticsEvents.CLICK_AD, { adId: id });
+  void api.post(`/ads/${id}/${kind}`).catch(() => undefined);
+};

@@ -49,7 +49,7 @@ Tracking: **No** (no advertising identifiers, no data broker sharing). All data 
 | Purchases → Purchase History | Yes | Plan, amount, payment references |
 | Financial Info → Payment Info | **No** | Handled by the payment provider/IAP |
 | Sensitive Info | **No** (government-ID *photos* are declared as Photos; we do not collect ID numbers) | If Apple asks, describe them as verification documents |
-| Location, Contacts, Browsing/Search History, Usage Data, Diagnostics | **No** | Update if analytics/crash SDKs are added |
+| Location, Contacts, Browsing/Search History, Usage Data, Diagnostics | **No while `EXPO_PUBLIC_MIXPANEL_TOKEN` and `*_SENTRY_DSN` are unset. If you set them: YES** | Mixpanel (when enabled) collects **App interactions** (events such as Login, Create Demand, medicine-search text) and a pseudonymous **User ID** (internal account id; no email/phone/name) → declare Usage Data / App activity + Search History and User IDs, purpose Analytics, linked to the user. Sentry (when enabled) collects **Crash logs / Diagnostics** and the account id, email and role → declare Diagnostics, and Email address |
 
 ## RevenueCat
 RevenueCat also receives device/IP-level data as a processor. Read its current data-processing documentation and mirror anything it adds (e.g. IP address, device identifiers) in both forms before submitting.

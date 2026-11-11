@@ -44,7 +44,7 @@ nav{display:flex;gap:1rem;flex-wrap:wrap;font-size:.9rem;margin-bottom:1.2rem}
 <tr><td>Security logs</td><td>IP address, device/browser string, sign-in and administrative actions with timestamps</td><td>Automatically, for security and fraud prevention</td></tr>
 <tr><td>Ad engagement</td><td>Counts of views and taps on sponsored items (not tied to a profile)</td><td>When ads are shown</td></tr>
 </table>
-<p>We do <strong>not</strong> collect precise location, contacts, SMS, microphone audio or advertising identifiers, and we do not currently use third-party analytics or advertising SDKs. [[FILL: update this paragraph if analytics or crash reporting (e.g. Sentry) are added before launch]]</p>
+<p>We do <strong>not</strong> collect precise location, contacts, SMS, microphone audio or advertising identifiers, and we do not use advertising SDKs. If product analytics (Mixpanel) is enabled, we record in-app actions (for example signing in, creating a demand, searching the medicine catalogue) against a pseudonymous account id, your role and your plan, never your name, phone number, address or ID numbers. If crash reporting (Sentry) is enabled, crash and error reports include your account id, email and role. [[FILL: confirm which of analytics and crash reporting you are shipping, delete the sentences that do not apply, and keep the stores' data-safety forms consistent]]</p>
 
 <h2>3. Why we use it</h2>
 <ul>

@@ -14,6 +14,8 @@ export const env = {
   billingOverride: __DEV__ ? process.env.EXPO_PUBLIC_BILLING : undefined,
   /** Crash reporting. Unset = Sentry fully off. */
   sentryDsn: process.env.EXPO_PUBLIC_SENTRY_DSN,
+  /** Product analytics (Mixpanel). Unset = analytics fully off. */
+  mixpanelToken: process.env.EXPO_PUBLIC_MIXPANEL_TOKEN,
   /** Base URL where privacy-policy.html / terms-of-service.html are hosted (store/ folder). Links are hidden when unset. */
   legalUrl: process.env.EXPO_PUBLIC_LEGAL_URL?.replace(/\/+$/, ""),
 } as const;

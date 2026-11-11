@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "../client";
+import { analytics, AnalyticsEvents } from "@utils/analytics";
 import { recordPositiveEvent } from "@utils/reviewPrompt";
 import { queryClient } from "../queryClient";
 import type { UrgentRequest, UrgentStatus } from "../types";
@@ -13,7 +14,7 @@ export const useUrgent = (id: string) => useQuery({ queryKey: ["urgent", "one", 
 export const useCreateUrgent = () =>
   useMutation({
     mutationFn: async (v: { items: { name: string; quantity: number; description?: string }[]; urgencyNote?: string }) => (await api.post<{ data: UrgentRequest }>("/urgent-request", v)).data.data,
-    onSuccess: bust,
+    onSuccess: (_d, v) => { analytics.track(AnalyticsEvents.CREATE_URGENT_REQUEST, { itemCount: v.items.length }); return bust(); },
   });
 
 const action = (verb: "accept" | "complete" | "cancel") => () =>

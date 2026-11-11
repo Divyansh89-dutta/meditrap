@@ -125,7 +125,7 @@ Copy `apps/api/.env.example` to `apps/api/.env`.
 | `SMTP_*` | prod | reset mail; in dev the mail text is logged instead |
 | `SENTRY_DSN` | optional | crash reporting; unset = off |
 
-The API validates env at boot (zod) and refuses to start in production if a required value is missing. Mobile: `apps/mobile/.env.example` (`EXPO_PUBLIC_API_URL`, RevenueCat public keys).
+The API validates env at boot (zod) and refuses to start in production if a required value is missing. Mobile: `apps/mobile/.env.example` (`EXPO_PUBLIC_API_URL`, RevenueCat public keys, optional `EXPO_PUBLIC_SENTRY_DSN` and `EXPO_PUBLIC_MIXPANEL_TOKEN`; analytics events are listed in `apps/mobile/src/utils/analytics.ts`).
 
 ## Deployment
 
