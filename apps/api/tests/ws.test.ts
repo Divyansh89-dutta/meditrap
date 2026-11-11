@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import WebSocket from "ws";
 import { M, check, client, loadApp, mk, startDb, stopDb, token } from "./helpers.js";
 import { closeWebSocket, initWebSocket } from "../src/services/wsManager.js";
+import { __setPushTransportForTests } from "../src/services/pushService.js";
 
 let server: Server, url: string, api: ReturnType<typeof client>;
 let T: Record<string, string>;
@@ -171,6 +172,25 @@ describe("rooms and access (same rules as REST)", () => {
     const reply = await api("post", `/demand/${demandId}/messages`, T.s2, { text: "other thread" });
     check("thread 2 message reaches s2 only", reply.status === 201 && (await s2c.next("chat:message")).room === `demand:${sd2}` && (await s1c.silent("chat:message")));
     for (const c of [o1a, o1b, s1c, s2c]) c.ws.close();
+  });
+
+  it("a push is skipped while the recipient has the chat open, and sent once they leave", async () => {
+    const pushes: string[] = [];
+    __setPushTransportForTests({ chunkPushNotifications: (m) => [m], sendPushNotificationsAsync: async (m) => { pushes.push(...m.map((x) => String(x.body))); return m.map(() => ({ status: "ok" as const, id: "t" })); } });
+    await M.Stockist.updateOne({ email: "s1@x.com" }, { pushTokens: ["ExponentPushToken[abcdefghijklmnopqrstuv]"] });
+    const room = `demand:${demandId}`;
+    const s = (await join(T.s1!, room)).c;
+    await api("post", `/demand/${demandId}/messages`, T.o1, { text: "while watching", stockistId: s1Id });
+    await s.next("chat:message");
+    await new Promise((r) => setTimeout(r, 200));
+    check("no push: the socket delivered it", pushes.length === 0, pushes);
+    s.send({ type: "leave", room });
+    await s.next("left");
+    await api("post", `/demand/${demandId}/messages`, T.o1, { text: "after leaving", stockistId: s1Id });
+    await new Promise((r) => setTimeout(r, 300));
+    check("push once they are away", pushes.join() === "after leaving", pushes);
+    s.ws.close();
+    __setPushTransportForTests(undefined);
   });
 
   it("status changes (system messages) are pushed too", async () => {

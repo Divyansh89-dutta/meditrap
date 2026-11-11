@@ -7,7 +7,8 @@ import { Stockist } from "../models/Stockist.js";
 import { SupplierDemand, type ISupplierDemand } from "../models/SupplierDemand.js";
 import type { UserDoc } from "../models/User.js";
 import { resolveDemandThread } from "../services/chatAccess.js";
-import { broadcastToRoom, demandRoom } from "../services/wsManager.js";
+import { background, sendToUser, sendToUsers, snippet } from "../services/pushService.js";
+import { broadcastToRoom, demandRoom, isUserInRoom } from "../services/wsManager.js";
 import { distribute, type LineInput } from "../services/demandDistribution.js";
 import { badRequest, forbidden, notFound } from "../utils/errors.js";
 import { paged } from "../utils/pagination.js";
@@ -39,6 +40,7 @@ export async function createDemand(req: Request, res: Response) {
       )
     : [];
 
+  void sendToUsers(supplierDemands.map((s) => s.stockistId), "stockist", "New demand", `${owner.medicalName}: ${d.lines.length} item${d.lines.length === 1 ? "" : "s"}`, { type: "demand", id: String(demand._id) });
   res.status(201).json({
     success: true,
     message: supplierDemands.length ? "Demand sent to matching stockists" : "Demand saved, but no stockist currently carries these items",
@@ -113,6 +115,10 @@ export async function updateSupplierStatus(req: Request, res: Response) {
     demandId: sd.originalDemandId, supplierDemandId: sd._id, senderRole: "system", text: t.text, deliveredAt: new Date(),
   });
   broadcastToRoom(demandRoom(sd._id), { type: "chat:message", room: demandRoom(sd._id), message: note });
+  void background(async () => {
+    const demand = await Demand.findById(sd.originalDemandId).select("purchaserId").lean();
+    if (demand) await sendToUser(demand.purchaserId, "medical_owner", "Demand update", `${(req.account as { name: string }).name}: ${t.text}`, { type: "demand", id: String(sd.originalDemandId) });
+  });
   res.json({ success: true, data: sd });
 }
 
@@ -139,6 +145,13 @@ export async function sendDemandMessage(req: Request, res: Response) {
     demandId: sd.originalDemandId, supplierDemandId: sd._id, text,
     senderRole: u.role === "stockist" ? "stockist" : "medical_owner",
     senderId: u._id as Types.ObjectId, senderName: name, readBy: [u._id], deliveredAt: new Date(),
+  });
+  void background(async () => {
+    // tell the other side, unless they already have this chat open (the socket delivered it)
+    const toStockist = u.role !== "stockist";
+    const demand = toStockist ? null : await Demand.findById(sd.originalDemandId).select("purchaserId").lean();
+    const to = toStockist ? sd.stockistId : demand?.purchaserId;
+    if (to && !isUserInRoom(to, demandRoom(sd._id))) await sendToUser(to, toStockist ? "stockist" : "medical_owner", name ?? "New message", snippet(text), { type: "demand", id: String(sd.originalDemandId) });
   });
   broadcastToRoom(demandRoom(sd._id), { type: "chat:message", room: demandRoom(sd._id), message: msg }); // everyone in this thread, including the sender's other devices
   res.status(201).json({ success: true, data: msg });

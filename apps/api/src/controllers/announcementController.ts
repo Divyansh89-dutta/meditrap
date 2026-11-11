@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { Announcement } from "../models/Announcement.js";
+import { sendToRole, snippet } from "../services/pushService.js";
 import { audit } from "../utils/audit.js";
 import { notFound } from "../utils/errors.js";
 import { paged } from "../utils/pagination.js";
@@ -9,6 +10,7 @@ const idOf = (req: Request) => (req.params as { id: string }).id;
 export async function createAnnouncement(req: Request, res: Response) {
   const doc = await Announcement.create({ ...(req.body as object), createdBy: req.user!._id });
   audit(req, "create", { id: doc._id, model: "Announcement" });
+  for (const role of doc.targetRoles) void sendToRole(role, doc.title, snippet(doc.message), { type: "announcement", id: String(doc._id) });
   res.status(201).json({ success: true, data: doc });
 }
 

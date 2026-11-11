@@ -1,5 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useAuthStore } from "@store/authStore";
+import { unregisterForPush } from "@features/notifications/registerPush";
 import { analytics, AnalyticsEvents } from "@utils/analytics";
 import { api } from "../client";
 import { isApiError } from "../errors";
@@ -72,6 +73,7 @@ export function useLogout() {
       const { refreshToken } = useAuthStore.getState();
       // Best effort: revoke server-side, but always sign out locally even if offline.
       analytics.track(AnalyticsEvents.LOGOUT);
+      await unregisterForPush(); // while the access token is still valid
       if (refreshToken) await api.post("/auth/logout", { refreshToken }).catch(() => undefined);
     },
     onSettled: async () => {

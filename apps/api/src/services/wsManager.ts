@@ -105,6 +105,12 @@ export function broadcastToRoom(room: string, payload: ServerMessage) {
   for (const c of set) if (c.ws.readyState === WebSocket.OPEN) c.ws.send(data);
 }
 
+/** True if any of the user's sockets is in the room (they are looking at the chat, so a push would be noise). */
+export function isUserInRoom(userId: unknown, room: string) {
+  for (const c of rooms.get(room) ?? []) if (String(c.user?._id) === String(userId)) return true;
+  return false;
+}
+
 /** Sends to every socket of one user. */
 export function sendToUser(userId: string, payload: ServerMessage) {
   for (const c of byUser.get(userId) ?? []) send(c.ws, payload);

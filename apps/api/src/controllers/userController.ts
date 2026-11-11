@@ -1,3 +1,4 @@
+import { detachToken } from "../services/pushService.js";
 import type { Request, Response } from "express";
 import { deleteAccount } from "../services/accountDeletion.js";
 import { findAccountForLogin } from "../services/accountService.js";
@@ -28,8 +29,18 @@ export async function updateProfile(req: Request, res: Response) {
 export async function registerPushToken(req: Request, res: Response) {
   const doc = req.account!;
   const { token } = req.body as { token: string };
+  await detachToken(token, doc._id); // a token registered here must not stay on another account
   const next = [token, ...doc.pushTokens.filter((t) => t !== token)].slice(0, 5); // newest first, max 5 devices
   doc.set("pushTokens", next);
+  await doc.save();
+  res.json({ success: true });
+}
+
+/** Sign-out on this device: stop pushing to it. */
+export async function removePushToken(req: Request, res: Response) {
+  const doc = req.account!;
+  const { token } = req.body as { token: string };
+  doc.set("pushTokens", doc.pushTokens.filter((t) => t !== token));
   await doc.save();
   res.json({ success: true });
 }

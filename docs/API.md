@@ -4,7 +4,7 @@
 > Interactive docs: `/api/docs` (Swagger UI) · machine-readable: `/api/openapi.json` · Postman: `docs/meditrap-v2.postman_collection.json`.
 > **Gate** = also requires an active trial or paid subscription (`403` with a `code` otherwise). Errors: `{ success:false, message, code?, errors? }`. Lists: `{ success, data, page, limit, total, pages }`.
 
-84 operations.
+85 operations.
 
 ## Auth
 
@@ -31,7 +31,8 @@
 |---|---|---|---|---|
 | `GET` | `/api/user/profile` | any signed-in | no | Own profile |
 | `PUT` | `/api/user/profile` | any signed-in | no | Update own profile (role-specific fields only) |
-| `POST` | `/api/user/push-token` | any signed-in | no | Register an Expo push token |
+| `POST` | `/api/user/push-token` | any signed-in | no | Register an Expo push token (moves it off any other account) |
+| `DELETE` | `/api/user/push-token` | any signed-in | no | Unregister this device's push token (sign-out) |
 | `DELETE` | `/api/user/account` | any signed-in | no | Delete my account and personal data |
 
 ## Payment

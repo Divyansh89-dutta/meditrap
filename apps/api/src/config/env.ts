@@ -28,6 +28,8 @@ const schema = z
     FRONTEND_URL: z.string().default(""),
     /** Crash reporting. Unset = Sentry fully off. */
     SENTRY_DSN: optionalInDev,
+    /** Expo push: only needed if you enabled "Enhanced Security for Push Notifications" in your Expo account. */
+    EXPO_ACCESS_TOKEN: optionalInDev,
   })
   .superRefine((v, ctx) => {
     if (v.NODE_ENV !== "production") return;

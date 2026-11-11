@@ -3,6 +3,7 @@ import { RefreshToken } from "../models/RefreshToken.js";
 import { Purchaser } from "../models/Purchaser.js";
 import { Staff, type IStaff } from "../models/Staff.js";
 import { approveAccount, declineAccount } from "../services/adminService.js";
+import { sendToUser } from "../services/pushService.js";
 import { audit } from "../utils/audit.js";
 import { forbidden, notFound } from "../utils/errors.js";
 import { containsRx, paged } from "../utils/pagination.js";
@@ -41,6 +42,7 @@ async function decideStaff(req: Request, res: Response, decision: "approved" | "
   if (decision === "approved") { staff.approvedAt = now; staff.approvedBy = u._id; }
   else { staff.declinedAt = now; staff.declinedBy = u._id; await revoke(staff._id); }
   await staff.save();
+  void sendToUser(staff._id, "staff", decision === "approved" ? "Account approved" : "Account not approved", decision === "approved" ? "You have been approved. Welcome to Meditrap." : "Your request was declined by your workplace.", { type: "account" });
   if (u.role === "admin") audit(req, decision === "approved" ? "approve" : "decline", { id: staff._id, model: "Staff" });
   res.json({ success: true, data: staff });
 }

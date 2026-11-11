@@ -1,3 +1,4 @@
+import { Expo } from "expo-server-sdk";
 import { z } from "zod";
 import { SUPPLIER_DEMAND_STATUS } from "../models/SupplierDemand.js";
 import { URGENT_STATUS } from "../models/UrgentRequest.js";
@@ -90,7 +91,11 @@ export const adminNoteSchema = z.object({ note: z.string().trim().max(500).optio
 
 // ----- user -----
 export const deleteAccountSchema = z.object({ password: z.string().min(1).max(128) });
-export const pushTokenSchema = z.object({ token: z.string().trim().min(10).max(200) });
+/** `platform` is accepted for forward compatibility; the token alone identifies the device. */
+export const pushTokenSchema = z.object({
+  token: z.string().trim().max(200).refine((t) => Expo.isExpoPushToken(t), "Not a valid Expo push token"),
+  platform: z.enum(["ios", "android"]).optional(),
+});
 export const profileSchemas = {
   medical_owner: z
     .object({ medicalName: trimmed(2, 100), ownerName: trimmed(2, 50), address: trimmed(5, 200), contactNo: phone })

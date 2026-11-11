@@ -825,9 +825,44 @@
           }
         },
         {
-          "name": "Register an Expo push token",
+          "name": "Register an Expo push token (moves it off any other account)",
           "request": {
             "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/user/push-token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "push-token"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{resetToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Any signed-in role"
+          }
+        },
+        {
+          "name": "Unregister this device's push token (sign-out)",
+          "request": {
+            "method": "DELETE",
             "header": [
               {
                 "key": "Content-Type",
@@ -1326,7 +1361,7 @@
                 },
                 {
                   "key": "after",
-                  "value": "2026-11-10T20:03:37.639Z",
+                  "value": "2026-11-11T03:16:47.958Z",
                   "disabled": true
                 },
                 {
@@ -1642,7 +1677,7 @@
                 },
                 {
                   "key": "after",
-                  "value": "2026-11-10T20:03:37.640Z",
+                  "value": "2026-11-11T03:16:47.958Z",
                   "disabled": true
                 },
                 {
@@ -2774,7 +2809,7 @@
                 },
                 {
                   "key": "expiresAt",
-                  "value": "2026-11-10T20:03:37.640Z",
+                  "value": "2026-11-11T03:16:47.959Z",
                   "type": "text"
                 },
                 {

@@ -27,4 +27,5 @@ services:
       - { key: SMTP_USER, sync: false }
       - { key: SMTP_PASS, sync: false }
       - { key: SENTRY_DSN, sync: false }
+      - { key: EXPO_ACCESS_TOKEN, sync: false }
       - { key: FRONTEND_URL, sync: false }

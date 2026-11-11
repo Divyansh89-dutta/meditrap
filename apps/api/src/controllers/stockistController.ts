@@ -3,6 +3,7 @@ import { Company } from "../models/Company.js";
 import { Medicine } from "../models/Medicine.js";
 import { RefreshToken } from "../models/RefreshToken.js";
 import { Stockist } from "../models/Stockist.js";
+import { sendToUser } from "../services/pushService.js";
 import { audit } from "../utils/audit.js";
 import { badRequest, forbidden, notFound } from "../utils/errors.js";
 import { containsRx, paged } from "../utils/pagination.js";
@@ -80,6 +81,7 @@ export async function approveStockist(req: Request, res: Response) {
     { new: true },
   );
   if (!doc) throw notFound("Stockist not found");
+  void sendToUser(doc._id, "stockist", "Account approved", "Your Meditrap account is active. You can now receive demands.", { type: "account" });
   audit(req, "approve", { id: doc._id, model: "Stockist" });
   res.json({ success: true, data: doc });
 }
@@ -90,6 +92,7 @@ export async function declineStockist(req: Request, res: Response) {
   );
   if (!doc) throw notFound("Stockist not found");
   await RefreshToken.updateMany({ userId: doc._id, revokedAt: null }, { revokedAt: new Date() });
+  void sendToUser(doc._id, "stockist", "Account not approved", "Your account could not be approved. Contact support for details.", { type: "account" });
   audit(req, "decline", { id: doc._id, model: "Stockist" });
   res.json({ success: true, data: doc });
 }

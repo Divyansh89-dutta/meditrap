@@ -48,6 +48,15 @@ Layers (API): `routes` (wiring only) → `controllers` (HTTP in/out) → `servic
 - **Limits:** 8 KB frames, 60 frames per 10 s per socket, 20 rooms per socket.
 - **Scaling:** rooms are in process memory, which is right for one instance. More than one instance needs a pub/sub behind `broadcastToRoom`.
 
+## Push notifications
+
+Expo's push service (it delivers through FCM and APNs), via `expo-server-sdk` in `apps/api/src/services/pushService.ts`. Best effort: sending never throws and never delays a request, and a failed chunk does not drop the others. Tokens Expo reports as `DeviceNotRegistered` are deleted from the database.
+
+- **Tokens:** the app registers with `POST /user/push-token` after sign-in and removes the device with `DELETE /user/push-token` on sign-out. A token belongs to one account at a time: registering it moves it off any other account (shared or resold phones). Max 5 devices per account.
+- **Events:** new demand (matched stockists), demand status change (pharmacy), new urgent request (active purchasers), urgent accepted / completed / cancelled (the other party), chat messages (the other side; skipped while they have that chat open over the WebSocket), account approved or declined (pharmacy, purchaser, stockist, staff), announcements (target roles).
+- **Payload:** `data` is `{type: "demand"|"urgent"|"announcement"|"payment"|"account", id?}`; the app maps it to a screen in `routeForNotification.ts`. Chat pushes show the first 90 characters of the message on the lock screen.
+- **Not built:** subscription-expiry reminders (needs a scheduler), delivery receipts (only the send ticket is checked).
+
 ## Uploads
 
 multer (memory, magic-byte sniffing) → `optimizeUpload` → Cloudinary (private/authenticated). `optimizeUpload` re-encodes every image with `sharp`: auto-rotate, fit inside a preset, strip all metadata (GPS, camera), then WebP (profile 512 px, ads 1080 px) or high-quality JPEG (licence/ID scans, 2048 px, so they stay zoomable for verification). Videos pass through. Response headers `X-Original-Size` / `X-Optimized-Size` show the saving. Undecodable images get a 400.
@@ -135,6 +144,7 @@ Copy `apps/api/.env.example` to `apps/api/.env`.
 | `CLOUDINARY_*` | prod | document uploads |
 | `SMTP_*` | prod | reset mail; in dev the mail text is logged instead |
 | `SENTRY_DSN` | optional | crash reporting; unset = off |
+| `EXPO_ACCESS_TOKEN` | optional | only if Enhanced Push Security is on in your Expo account |
 
 The API validates env at boot (zod) and refuses to start in production if a required value is missing. Mobile: `apps/mobile/.env.example` (`EXPO_PUBLIC_API_URL`, RevenueCat public keys, optional `EXPO_PUBLIC_SENTRY_DSN` and `EXPO_PUBLIC_MIXPANEL_TOKEN`; analytics events are listed in `apps/mobile/src/utils/analytics.ts`).
 
@@ -159,4 +169,4 @@ Repository secrets: `RENDER_DEPLOY_HOOK` (Render service > Settings > Deploy Hoo
 
 ## Not built (by design, for later)
 
-a push-sending backend (tokens are collected, nothing sends yet), commit hooks and coverage gates, an automated device test pass.
+subscription-expiry push reminders (needs a scheduler), commit hooks and coverage gates, an automated device test pass.

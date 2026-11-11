@@ -8,5 +8,6 @@ const r = Router();
 r.get("/profile", c.getProfile);
 r.put("/profile", c.updateProfile);
 r.post("/push-token", validateBody(pushTokenSchema), c.registerPushToken);
+r.delete("/push-token", validateBody(pushTokenSchema), c.removePushToken);
 r.delete("/account", validateBody(deleteAccountSchema), c.removeAccount);
 export default r;

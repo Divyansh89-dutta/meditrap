@@ -53,7 +53,8 @@ add("put", "/auth/profile", A, "Update pharmacy profile", OWNER, { body: s.updat
 const U = "User";
 add("get", "/user/profile", U, "Own profile", "any", { gated: false });
 add("put", "/user/profile", U, "Update own profile (role-specific fields only)", "any", { gated: false, example: { ownerName: "New Name" } });
-add("post", "/user/push-token", U, "Register an Expo push token", "any", { body: b.pushTokenSchema, gated: false });
+add("post", "/user/push-token", U, "Register an Expo push token (moves it off any other account)", "any", { body: b.pushTokenSchema, gated: false });
+add("delete", "/user/push-token", U, "Unregister this device's push token (sign-out)", "any", { body: b.pushTokenSchema, gated: false });
 add("delete", "/user/account", U, "Delete my account and personal data", "any", { body: b.deleteAccountSchema, gated: false, note: "Required by Google Play and the App Store. Admins cannot self-delete." });
 
 // ---------------- Payment
