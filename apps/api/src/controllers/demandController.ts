@@ -6,6 +6,8 @@ import { Medicine } from "../models/Medicine.js";
 import { Stockist } from "../models/Stockist.js";
 import { SupplierDemand, type ISupplierDemand } from "../models/SupplierDemand.js";
 import type { UserDoc } from "../models/User.js";
+import { resolveDemandThread } from "../services/chatAccess.js";
+import { broadcastToRoom, demandRoom } from "../services/wsManager.js";
 import { distribute, type LineInput } from "../services/demandDistribution.js";
 import { badRequest, forbidden, notFound } from "../utils/errors.js";
 import { paged } from "../utils/pagination.js";
@@ -107,34 +109,18 @@ export async function updateSupplierStatus(req: Request, res: Response) {
     if (!exists) throw notFound("Demand not found");
     throw badRequest(`Cannot mark this demand "${status}" from its current status`);
   }
-  await DemandMessage.create({
+  const note = await DemandMessage.create({
     demandId: sd.originalDemandId, supplierDemandId: sd._id, senderRole: "system", text: t.text, deliveredAt: new Date(),
   });
+  broadcastToRoom(demandRoom(sd._id), { type: "chat:message", room: demandRoom(sd._id), message: note });
   res.json({ success: true, data: sd });
 }
 
 // ---------- chat ----------
-async function resolveThread(req: Request, demandId: string, stockistId: string | undefined, write: boolean) {
-  const u = me(req);
-  if (u.role === "admin" && write) throw forbidden("Admins can read but not post in demand chats");
-  if (u.role === "stockist") {
-    const sd = await SupplierDemand.findOne({ originalDemandId: demandId, stockistId: u._id });
-    if (!sd) throw notFound("Chat not found");
-    return sd;
-  }
-  if (u.role === "medical_owner") {
-    if (!(await Demand.exists({ _id: demandId, purchaserId: u._id }))) throw notFound("Chat not found");
-  }
-  if (!stockistId) throw badRequest("stockistId is required");
-  const sd = await SupplierDemand.findOne({ originalDemandId: demandId, stockistId });
-  if (!sd) throw notFound("Chat not found");
-  return sd;
-}
-
 export async function listDemandMessages(req: Request, res: Response) {
   const { demandId } = req.params as { demandId: string };
   const { page, limit, after, stockistId, order } = req.query as unknown as { page: number; limit: number; after?: Date; stockistId?: string; order: "asc" | "desc" };
-  const sd = await resolveThread(req, demandId, stockistId, false);
+  const sd = await resolveDemandThread(me(req), demandId, stockistId, false);
   const result = await paged(DemandMessage, { supplierDemandId: sd._id, ...(after && { createdAt: { $gt: after } }) }, { page, limit, sort: { createdAt: order === "desc" ? -1 : 1 } });
   if (me(req).role !== "admin") {
     // mark the other side's messages as read by me
@@ -146,7 +132,7 @@ export async function listDemandMessages(req: Request, res: Response) {
 export async function sendDemandMessage(req: Request, res: Response) {
   const { demandId } = req.params as { demandId: string };
   const { text, stockistId } = req.body as { text: string; stockistId?: string };
-  const sd = await resolveThread(req, demandId, stockistId, true);
+  const sd = await resolveDemandThread(me(req), demandId, stockistId, true);
   const u = me(req);
   const name = u.role === "stockist" ? (req.account as { name: string }).name : (req.account as UserDoc).medicalName;
   const msg = await DemandMessage.create({
@@ -154,5 +140,6 @@ export async function sendDemandMessage(req: Request, res: Response) {
     senderRole: u.role === "stockist" ? "stockist" : "medical_owner",
     senderId: u._id as Types.ObjectId, senderName: name, readBy: [u._id], deliveredAt: new Date(),
   });
+  broadcastToRoom(demandRoom(sd._id), { type: "chat:message", room: demandRoom(sd._id), message: msg }); // everyone in this thread, including the sender's other devices
   res.status(201).json({ success: true, data: msg });
 }

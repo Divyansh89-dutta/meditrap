@@ -1,5 +1,5 @@
 /**
- * Zero-setup dev API: in-memory MongoDB seeded with one account per role, on :5077.
+ * Zero-setup dev API: in-memory MongoDB seeded with one account per role, on :5077 (override with PORT).
  *   npm run dev:mem -w apps/api      then:  EXPO_PUBLIC_API_URL=http://localhost:5077 npm run web -w apps/mobile
  * All accounts use the password  Passw0rd!x  : owner@x.com (trial), exp@x.com (trial ended), pv@x.com (awaiting
  * verification), admin@x.com, stock@x.com (stockist), pur@x.com (purchaser). Never run this against real data.
@@ -17,6 +17,7 @@ await mongoose.connect(process.env.MONGO_URI!);
 const M = await import("../src/models/index.js");
 const { hashPassword } = await import("../src/utils/password.js");
 const { createApp } = await import("../src/app.js");
+const { initWebSocket } = await import("../src/services/wsManager.js");
 const password = await hashPassword("Passw0rd!x");
 const DAY = 864e5, now = new Date();
 const trial = { accountStatus: "active", paymentStatus: "unpaid", trialStartDate: now, trialEndDate: new Date(Date.now() + 40 * DAY), isTrialActive: true };
@@ -35,4 +36,5 @@ const adminDoc = await M.User.findOne({ role: "admin" });
 await M.Announcement.create({ title: "Welcome to Meditrap", message: "Order from verified stockists, request urgent items, and chat in real time.", targetRoles: ["medical_owner", "stockist", "purchaser", "staff"], createdBy: adminDoc!._id });
 await M.Ad.create({ title: "Monsoon stock: antibiotics", stockistId: stock2._id, stockistName: stock2.name, mediaType: "image", mediaUrl: "meditrap/dev/ads/sample.jpg", createdBy: adminDoc!._id });
 await M.Purchaser.create({ fullName: "Ravi Kumar", email: "pur@x.com", address: "addr addr", contactNo: "9999999999", password, aadharImage: "a/b.jpg", photo: "p/q.jpg", ...trial });
-createApp().listen(5077, () => console.log("Meditrap dev API (in-memory DB) ready on http://localhost:5077"));
+const port = Number(process.env.PORT ?? 5077);
+initWebSocket(createApp().listen(port, () => console.log(`Meditrap dev API (in-memory DB) ready on http://localhost:${port}`)));

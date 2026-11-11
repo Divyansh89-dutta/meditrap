@@ -4,6 +4,8 @@ import type { PurchaserDoc } from "../models/Purchaser.js";
 import type { UserDoc } from "../models/User.js";
 import { UrgentRequest, type IUrgentRequest } from "../models/UrgentRequest.js";
 import { UrgentRequestMessage } from "../models/UrgentRequestMessage.js";
+import { loadUrgentThread } from "../services/chatAccess.js";
+import { broadcastToRoom, urgentRoom } from "../services/wsManager.js";
 import { badRequest, conflict, forbidden, notFound } from "../utils/errors.js";
 import { paged } from "../utils/pagination.js";
 
@@ -85,17 +87,8 @@ export async function cancelUrgent(req: Request, res: Response) {
 }
 
 // ---------- chat (requester <-> accepting purchaser) ----------
-async function loadThread(req: Request, write: boolean) {
-  const u = me(req);
-  const doc = await UrgentRequest.findById((req.params as { id: string }).id);
-  const participant = doc && (same(doc.createdBy, u._id) || same(doc.acceptedBy, u._id));
-  if (!doc || !(participant || (u.role === "admin" && !write))) throw notFound("Chat not found");
-  if (write && doc.status !== "accepted") throw badRequest("Chat is open only while a request is accepted");
-  return doc;
-}
-
 export async function listUrgentMessages(req: Request, res: Response) {
-  const doc = await loadThread(req, false);
+  const doc = await loadUrgentThread(me(req), (req.params as { id: string }).id, false);
   const { page, limit, after, order } = req.query as unknown as { page: number; limit: number; after?: Date; order: "asc" | "desc" };
   const result = await paged(UrgentRequestMessage, { requestId: doc._id, ...(after && { createdAt: { $gt: after } }) }, { page, limit, sort: { createdAt: order === "desc" ? -1 : 1 } });
   if (me(req).role !== "admin") {
@@ -105,7 +98,7 @@ export async function listUrgentMessages(req: Request, res: Response) {
 }
 
 export async function sendUrgentMessage(req: Request, res: Response) {
-  const doc = await loadThread(req, true);
+  const doc = await loadUrgentThread(me(req), (req.params as { id: string }).id, true);
   const u = me(req);
   const name = u.role === "purchaser" ? (req.account as PurchaserDoc).fullName : (req.account as UserDoc).medicalName;
   const msg = await UrgentRequestMessage.create({
@@ -113,5 +106,6 @@ export async function sendUrgentMessage(req: Request, res: Response) {
     senderRole: u.role === "purchaser" ? "purchaser" : "medical_owner",
     senderId: u._id as Types.ObjectId, senderName: name, readBy: [u._id], deliveredAt: new Date(),
   });
+  broadcastToRoom(urgentRoom(doc._id), { type: "chat:message", room: urgentRoom(doc._id), message: msg });
   res.status(201).json({ success: true, data: msg });
 }

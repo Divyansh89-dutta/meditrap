@@ -37,6 +37,17 @@ Layers (API): `routes` (wiring only) → `controllers` (HTTP in/out) → `servic
 5. `/auth/*` public (stricter limiter). `/user`, `/billing/sync`, `/payment/*`: `authenticate` only, so an expired account can still pay.
 6. Everything else: `authenticate` **then** `requireActiveAccount` **then** `tieredLimiter`. (v1 ran them in the opposite order, so the paywall never applied.)
 
+## Real-time chat (WebSocket)
+
+`/ws` on the same server and port (`apps/api/src/services/wsManager.ts`; the app side is `apps/mobile/src/api/ws.ts`). REST stays the source of truth for history and for sending; the socket only **pushes** what REST just stored (demand chat, urgent chat, and stockist status system messages). If the socket is down the app falls back to 5 s polling, and after every reconnect it refetches, so a dropped socket loses nothing.
+
+- **Auth:** first frame `{type:"auth", token}` within 5 s, verified with the same access-token rules as REST. The socket closes `4001` when the token expires or is rejected; the app refreshes the token once and reconnects. `4008` = no auth in time, `4009` = replaced by a newer socket (max 5 per user).
+- **Rooms:** `{type:"join", room:"demand:<demandId>", stockistId?}` or `{room:"urgent:<requestId>"}`. Access uses the same functions as the REST chat endpoints (`services/chatAccess.ts`) and the subscription gate is re-checked on every join. A demand chat is one thread per pharmacy-stockist pair, so the server maps the join to a thread key (`demand:<supplierDemandId>`); one stockist never receives another stockist's thread.
+- **Server frames:** `authed`, `joined {room,key}`, `left`, `pong`, `chat:message {room:key, message}`, `error {code,message,room?}`.
+- **Liveness:** the server pings every 30 s and drops sockets that do not answer within 10 s; the app sends `{type:"ping"}` every 25 s and reconnects if no `pong` arrives. Reconnect backoff 1, 2, 4, 8 ... 30 s. The app disconnects in the background and reconnects on foreground.
+- **Limits:** 8 KB frames, 60 frames per 10 s per socket, 20 rooms per socket.
+- **Scaling:** rooms are in process memory, which is right for one instance. More than one instance needs a pub/sub behind `broadcastToRoom`.
+
 ## Uploads
 
 multer (memory, magic-byte sniffing) → `optimizeUpload` → Cloudinary (private/authenticated). `optimizeUpload` re-encodes every image with `sharp`: auto-rotate, fit inside a preset, strip all metadata (GPS, camera), then WebP (profile 512 px, ads 1080 px) or high-quality JPEG (licence/ID scans, 2048 px, so they stay zoomable for verification). Videos pass through. Response headers `X-Original-Size` / `X-Optimized-Size` show the saving. Undecodable images get a 400.
@@ -148,4 +159,4 @@ Repository secrets: `RENDER_DEPLOY_HOOK` (Render service > Settings > Deploy Hoo
 
 ## Not built (by design, for later)
 
-WebSockets for chat (polling today), a push-sending backend (tokens are collected, nothing sends yet), commit hooks and coverage gates, an automated device test pass.
+a push-sending backend (tokens are collected, nothing sends yet), commit hooks and coverage gates, an automated device test pass.

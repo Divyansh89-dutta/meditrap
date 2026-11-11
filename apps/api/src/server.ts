@@ -4,6 +4,7 @@ import { connectDB, disconnectDB, ensureIndexes } from "./config/db.js";
 import { env, isProd } from "./config/env.js";
 import { ensureRateLimitIndex } from "./utils/rateLimitCleanup.js";
 import { createApp } from "./app.js";
+import { closeWebSocket, initWebSocket } from "./services/wsManager.js";
 
 let server: Server | undefined;
 let closing = false;
@@ -15,6 +16,7 @@ async function shutdown(reason: string, code = 0) {
   const force = setTimeout(() => process.exit(1), 10_000);
   force.unref();
   try {
+    closeWebSocket();
     if (server) await new Promise<void>((res) => server!.close(() => res()));
     await disconnectDB();
   } finally {
@@ -28,6 +30,7 @@ async function main() {
   await ensureIndexes();
   if (isProd) await ensureRateLimitIndex(); // only prod uses the Mongo store
   server = createApp().listen(env.PORT, () => console.log(`[server] listening on :${env.PORT} (${env.NODE_ENV})`));
+  initWebSocket(server);
   server.keepAliveTimeout = 65_000; // above Render's 60s proxy idle timeout
 }
 

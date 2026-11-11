@@ -43,7 +43,7 @@ api.interceptors.request.use((cfg) => {
 /** One refresh at a time: parallel 401s all wait on the same promise (refresh tokens are single-use). */
 let refreshing: Promise<string> | null = null;
 
-async function refreshAccessToken(): Promise<string> {
+export async function refreshAccessToken(): Promise<string> {
   const { refreshToken, setTokens, clearAuth } = useAuthStore.getState();
   if (!refreshToken) throw new ApiError(401, "Please sign in again.", "no_refresh_token");
   try {

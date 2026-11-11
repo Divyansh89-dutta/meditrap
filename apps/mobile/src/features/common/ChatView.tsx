@@ -6,6 +6,7 @@ import { useChat, useSendMessage, type ChatScope } from "@api/hooks/useChat";
 import type { ChatMessage } from "@api/types";
 import { useAuthStore } from "@store/authStore";
 import { MAX_FONT_SCALE, useTheme } from "@theme";
+import { useDebounce } from "@utils/useDebounce";
 import { EmptyState, IconButton, Skeleton, Text, toast } from "@ui";
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
@@ -36,13 +37,15 @@ function Bubble({ m, mine }: { m: ChatMessage; mine: boolean }) {
 
 interface Props { scope: ChatScope; enabled?: boolean; /** Why sending is off (e.g. request not accepted yet). */ readOnlyReason?: string }
 
-/** Chat thread: newest at the bottom (inverted list), 5 s polling, optimistic send, load older on scroll. */
+/** Chat thread: newest at the bottom (inverted list), live over WebSocket (REST polling as fallback), optimistic send, load older on scroll. */
 export function ChatView({ scope, enabled = true, readOnlyReason }: Props) {
   const t = useTheme();
   const me = useAuthStore((s) => s.user?._id);
   const chat = useChat(scope, enabled);
   const send = useSendMessage(scope);
   const [text, setText] = useState("");
+  // Only after 1.5 s offline, so the normal connect at screen open does not flash the banner.
+  const reconnecting = useDebounce(!chat.isConnected, 1500) && !chat.isConnected && enabled;
 
   const submit = () => {
     const body = text.trim();
@@ -53,6 +56,12 @@ export function ChatView({ scope, enabled = true, readOnlyReason }: Props) {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}>
+      {reconnecting && (
+        <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 6, backgroundColor: t.colors.warningFill }}>
+          <ActivityIndicator size="small" color={t.colors.onWarning} />
+          <Text variant="labelLarge" style={{ color: t.colors.onWarning }}>Reconnecting…</Text>
+        </View>
+      )}
       {chat.isPending ? (
         <View style={{ flex: 1, padding: t.spacing.lg, gap: 12 }}><Skeleton height={40} width="60%" radius={16} /><Skeleton height={40} width="45%" radius={16} style={{ alignSelf: "flex-end" }} /><Skeleton height={40} width="70%" radius={16} /></View>
       ) : (

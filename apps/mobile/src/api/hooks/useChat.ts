@@ -1,8 +1,10 @@
 import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useAuthStore } from "@store/authStore";
 import { analytics, AnalyticsEvents } from "@utils/analytics";
 import { api } from "../client";
+import { useWebSocket } from "../useWebSocket";
+import type { WsChatMessage } from "../ws";
 import { queryClient } from "../queryClient";
 import type { ChatMessage, Paged, Role } from "../types";
 
@@ -11,9 +13,40 @@ export type ChatScope = { kind: "demand"; demandId: string; stockistId?: string 
 const pathOf = (s: ChatScope) => (s.kind === "demand" ? `/demand/${s.demandId}/messages` : `/urgent-request/${s.id}/messages`);
 const keyOf = (s: ChatScope) => ["chat", s] as const;
 const POLL_MS = 5000;
+const roomOf = (s: ChatScope) => (s.kind === "demand" ? `demand:${s.demandId}` : `urgent:${s.id}`);
+const stockistOf = (s: ChatScope) => (s.kind === "demand" ? s.stockistId : undefined);
 
-/** Newest first (the API's `order=desc`), polled every 5 s. Render in an inverted list. */
+/** Puts a pushed message into the cache. Safe to call twice for the same message (REST refetch + push). */
+function addIncoming(scope: ChatScope, m: WsChatMessage) {
+  queryClient.setQueryData<Cache>(keyOf(scope), (prev) => {
+    if (!prev?.pages[0] || prev.pages.some((p) => p.data.some((x) => x._id === m._id))) return prev;
+    const mine = m.senderId && m.senderId === useAuthStore.getState().user?._id;
+    // our own message: replace the greyed "sending" bubble instead of showing it twice
+    const first = prev.pages[0].data.filter((x) => !(mine && x.pending && x.text === m.text));
+    return { ...prev, pages: [{ ...prev.pages[0], data: [m, ...first] }, ...prev.pages.slice(1)] };
+  });
+}
+
+/**
+ * Newest first (the API's `order=desc`); render in an inverted list. History comes from REST; new messages are pushed
+ * over the WebSocket. REST polling only runs as a fallback while the socket is down.
+ */
 export function useChat(scope: ChatScope, enabled = true) {
+  const { isConnected, joinRoom, leaveRoom, keyFor, subscribe } = useWebSocket();
+  const room = roomOf(scope);
+  const stockistId = stockistOf(scope);
+  const scopeKey = JSON.stringify(scope);
+
+  useEffect(() => {
+    if (!enabled) return;
+    joinRoom(room, stockistId);
+    const off = subscribe((e) => {
+      if (e.type === "chat:message" && e.room === keyFor(room, stockistId)) addIncoming(scope, e.message);
+    });
+    return () => { off(); leaveRoom(room, stockistId); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `scope` is captured through its serialised form
+  }, [enabled, room, stockistId, scopeKey]);
+
   const q = useInfiniteQuery({
     queryKey: keyOf(scope),
     initialPageParam: 1,
@@ -21,11 +54,11 @@ export function useChat(scope: ChatScope, enabled = true) {
       (await api.get<Paged<ChatMessage>>(pathOf(scope), { params: { page: pageParam, limit: 30, order: "desc", stockistId: scope.kind === "demand" ? scope.stockistId : undefined } })).data,
     getNextPageParam: (last) => (last.page < last.pages ? last.page + 1 : undefined),
     enabled,
-    refetchInterval: POLL_MS,
+    refetchInterval: isConnected ? false : POLL_MS, // fallback only: the socket pushes new messages
     staleTime: 0,
   });
   const messages = useMemo(() => q.data?.pages.flatMap((p) => p.data) ?? [], [q.data]);
-  return { ...q, messages };
+  return { ...q, messages, isConnected };
 }
 
 type Cache = { pages: Paged<ChatMessage>[]; pageParams: number[] };
