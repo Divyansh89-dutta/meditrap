@@ -3,10 +3,10 @@ import {
 } from "@expo-google-fonts/inter";
 import * as Sentry from "@sentry/react-native";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
+import { Stack, type ErrorBoundaryProps } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useRef } from "react";
-import { AppState } from "react-native";
+import { AppState, Pressable, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { queryClient } from "@api/queryClient";
@@ -34,6 +34,24 @@ function RootStack() {
       </Stack.Protected>
       <Stack.Screen name="gallery" />
     </Stack>
+  );
+}
+
+/**
+ * expo-router renders this instead of the route tree when a screen throws while rendering, so one bad screen shows a
+ * recovery card instead of closing the app. It replaces the whole layout, so no theme/providers are available here:
+ * plain React Native only.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => { Sentry.captureException(error); }, [error]);
+  return (
+    <View accessibilityRole="alert" style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32, backgroundColor: "#F8FFFE" }}>
+      <Text style={{ fontSize: 20, fontWeight: "700", color: "#0B1120", textAlign: "center" }}>Something went wrong</Text>
+      <Text style={{ fontSize: 15, color: "#475569", textAlign: "center", marginTop: 8 }}>The screen hit an unexpected problem. Your data is safe.</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Try again" onPress={retry} style={{ marginTop: 24, backgroundColor: "#0D9488", borderRadius: 12, paddingVertical: 14, paddingHorizontal: 28 }}>
+        <Text style={{ color: "#FFFFFF", fontSize: 16, fontWeight: "600" }}>Try again</Text>
+      </Pressable>
+    </View>
   );
 }
 

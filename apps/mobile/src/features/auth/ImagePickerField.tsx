@@ -36,8 +36,8 @@ export function ImagePickerField({ label, hint, value, onChange, error, camera =
   };
 
   const fromLibrary = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return toast.error("Photos permission needed", { message: "Allow photo access in Settings to upload this document." });
+    // No permission request: the system photo picker (iOS PHPicker, Android photo picker) hands over only the picked
+    // file. Asking first would also fail on Android 13+, where the storage permissions are blocked in app.config.ts.
     accept(await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7, allowsEditing: false }));
   };
   const fromCamera = async () => {

@@ -13,7 +13,7 @@ import { AdViewer } from "@features/common/AdsCarousel";
 import { useTheme } from "@theme";
 import { Badge, Button, Card, ConfirmModal, FormSheet, Icon, Input, Text, toast } from "@ui";
 
-const MAX_VIDEO = 50 * 1024 * 1024, MAX_IMAGE = 5 * 1024 * 1024;
+const MAX_VIDEO = 20 * 1024 * 1024, MAX_IMAGE = 5 * 1024 * 1024;
 
 export default function AdsAdmin() {
   const t = useTheme();
@@ -32,13 +32,12 @@ export default function AdsAdmin() {
   const [view, setView] = useState<Ad | null>(null);
 
   const pick = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return toast.error("Photos permission needed");
+    // system photo picker: no permission needed (see ImagePickerField)
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images", "videos"], quality: 0.8, videoMaxDuration: 30 });
     const a = r.canceled ? null : r.assets[0];
     if (!a) return;
     const video = a.type === "video";
-    if (a.fileSize && a.fileSize > (video ? MAX_VIDEO : MAX_IMAGE)) return toast.error(video ? "Video over 50 MB" : "Image over 5 MB");
+    if (a.fileSize && a.fileSize > (video ? MAX_VIDEO : MAX_IMAGE)) return toast.error(video ? "Video over 20 MB" : "Image over 5 MB");
     setMedia({ uri: a.uri, name: a.fileName ?? (video ? "ad.mp4" : "ad.jpg"), type: a.mimeType ?? (video ? "video/mp4" : "image/jpeg"), size: a.fileSize, video });
   };
   const reset = () => { setAdding(false); setTitle(""); setStockist([]); setMedia(null); setExpires(""); setErr(null); };
