@@ -1,8 +1,9 @@
 import { useRouter } from "expo-router";
+import { useEffect } from "react";
 import { View } from "react-native";
 import { useAds } from "@api/hooks/useAds";
 import { useDemandList } from "@api/hooks/useDemands";
-import { useCount } from "@api/hooks/useInfiniteList";
+import { prefetchList, useCount } from "@api/hooks/useInfiniteList";
 import { displayName } from "@api/types";
 import { AccountStatusCard } from "@features/home/AccountStatusCard";
 import { AdsCarousel } from "@features/common/AdsCarousel";
@@ -34,6 +35,8 @@ export default function MedicalHome() {
   const total = useCount(["demands"], "/demand");
   const open = useCount(["urgent"], "/urgent-request", { status: "pending" });
   const ads = useAds();
+  // The Urgent tab ("all" filter) is the next likely stop: warm its first page now, with the exact key it will read.
+  useEffect(() => { prefetchList(["urgent"], "/urgent-request"); }, []);
   const refresh = () => { void demands.refetch(); void total.refetch(); void open.refetch(); void ads.refetch(); };
 
   return (

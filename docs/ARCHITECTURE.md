@@ -60,7 +60,9 @@ Expo's push service (it delivers through FCM and APNs), via `expo-server-sdk` in
 
 ## Compression and HTTP caching
 
-Responses over 1 KB are gzipped. Read-only catalogue GETs send `Cache-Control: private, max-age=N` with `Vary: Authorization` (medicines 60 s, companies 120 s, stockists 60 s, ads 60 s, admin dashboard 15 s), so a phone's HTTP cache never serves one account's response to the next. Admins get `no-store` on the editable lists (they would not see their own edits), and there is no stale-while-revalidate because ad media URLs are signed for 5 minutes. Not cached: auth, payments, billing, demands, urgent requests, announcements (per-user read state).
+Responses over 1 KB are gzipped. Read-only catalogue GETs send `Cache-Control: private, max-age=N` with `Vary: Authorization` (medicines 60 s, companies 120 s, stockists 60 s, ads 60 s, admin dashboard 15 s), so a phone's HTTP cache never serves one account's response to the next. Admins get `no-store` on the editable lists (they would not see their own edits), and there is no stale-while-revalidate because ad media URLs are signed for 5 minutes. Not cached: auth, payments, billing, demands, urgent requests, announcements (per-user read state). Express already adds a weak ETag to every JSON response (computed on the body before gzip), so a matching `If-None-Match` gets a bodyless `304`; a response that differs per account has a different body and therefore never matches another account's ETag. (iOS applies this transparently through its URL cache; Android's default stack keeps no HTTP cache, so there it only saves nothing, it does not hurt.)
+
+The app prefetches what the user is likely to open next: the Urgent tab's first page from the pharmacy home, and a demand or urgent request's detail on touch-down of its row. Both use the same query definition as the screen that reads them (`listOptions` / the detail hook's key), so a prefetch always lands in the cache the screen uses.
 
 ## Server-side cache (Redis, optional)
 

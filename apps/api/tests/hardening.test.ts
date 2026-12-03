@@ -107,3 +107,29 @@ describe("compression and cache headers", () => {
     check("auth/me: no cache header", !(await api("get", "/auth/me", u)).headers["cache-control"]);
   });
 });
+
+describe("ETag revalidation (Express built-in, no custom middleware needed)", () => {
+  it("res.json responses carry a weak ETag and answer a matching If-None-Match with 304, also when gzipped; other content never matches", async () => {
+    const request = (await import("supertest")).default;
+    const { loadApp, token } = await import("./helpers.js");
+    await mk.owner("etag@x.com");
+    await mk.admin("etagadmin@x.com");
+    await M.Medicine.insertMany(Array.from({ length: 30 }, (_, i) => ({ name: `Etag medicine ${i}`, genericName: "G", nameLower: `etag medicine ${i}`, genericLower: "g" })));
+    await M.Medicine.create({ name: "Etag hidden", active: false, nameLower: "etag hidden" });
+    const app = await loadApp();
+    const [u, a] = [await token(app, "etag@x.com"), await token(app, "etagadmin@x.com", "admin")];
+    const get = (tk: string, path: string, etag?: string) => {
+      const r = request(app).get(path).set("Authorization", `Bearer ${tk}`).set("Accept-Encoding", "gzip");
+      return etag ? r.set("If-None-Match", etag) : r;
+    };
+
+    const first = await get(u, "/api/medicine?limit=30");
+    const etag = first.headers["etag"] as string;
+    check("weak ETag present on a gzipped JSON list", /^W\//.test(etag) && first.headers["content-encoding"] === "gzip", first.headers);
+    const again = await get(u, "/api/medicine?limit=30", etag);
+    check("304 with no body, still private and varying by account", again.status === 304 && !again.text && again.headers["cache-control"] === "private, max-age=60" && /authorization/i.test(again.headers["vary"] ?? ""), again.headers);
+    const other = await get(a, "/api/medicine?limit=30&includeInactive=true", etag);
+    check("a different response (admin's inactive view) is NOT 304 for that ETag", other.status === 200 && other.body.data.some((m: { name: string }) => m.name === "Etag hidden"));
+    check("a changed list gets a new ETag", (await (async () => { await M.Medicine.create({ name: "Etag new", nameLower: "etag new" }); return get(u, "/api/medicine?limit=30", etag); })()).status === 200);
+  });
+});

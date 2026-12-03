@@ -1,3 +1,4 @@
+import { prefetchDetail } from "@api/prefetch";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
@@ -19,7 +20,7 @@ export function DemandCard({ demand, index }: { demand: Demand; index?: number }
   const first = demand.lines.slice(0, 2).map((l) => l.name).join(", ") + (total > 2 ? ` +${total - 2} more` : "");
   return (
     <>
-    <Card index={index} onPress={open} onLongPress={() => setMenu(true)} accessibilityLabel={`Demand with ${total} items, ${matched} matched, ${timeAgo(demand.createdAt)}`}>
+    <Card index={index} onPress={open} onPressIn={() => prefetchDetail(["demands", "one", demand._id], `/demand/${demand._id}`)} onLongPress={() => setMenu(true)} accessibilityLabel={`Demand with ${total} items, ${matched} matched, ${timeAgo(demand.createdAt)}`}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.md }}>
         <View style={{ width: 44, height: 44, borderRadius: t.radius.md, backgroundColor: t.colors.glass, alignItems: "center", justifyContent: "center" }}>
           <Icon name="document-text-outline" size={22} color="primaryText" />
