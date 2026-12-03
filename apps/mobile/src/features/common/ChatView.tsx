@@ -67,6 +67,9 @@ export function ChatView({ scope, enabled = true, readOnlyReason }: Props) {
       ) : (
         <FlatList
           inverted
+          initialNumToRender={15}
+          maxToRenderPerBatch={10}
+          windowSize={9}
           data={chat.messages}
           keyExtractor={(m) => m._id}
           renderItem={({ item }) => <Bubble m={item} mine={!!me && item.senderId === me} />}

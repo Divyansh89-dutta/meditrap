@@ -1,6 +1,6 @@
 import { prefetchDetail } from "@api/prefetch";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { View } from "react-native";
 import type { Demand } from "@api/types";
 import { useTheme } from "@theme";
@@ -8,7 +8,7 @@ import { timeAgo } from "@utils/format";
 import { ActionSheet, Badge, Card, Icon, Text } from "@ui";
 
 /** Summary row for one demand: items, how many found a stockist, and when. */
-export function DemandCard({ demand, index }: { demand: Demand; index?: number }) {
+function DemandCardBase({ demand, index }: { demand: Demand; index?: number }) {
   const t = useTheme();
   const router = useRouter();
   const matched = demand.lines.filter((l) => l.status === "assigned").length;
@@ -36,3 +36,6 @@ export function DemandCard({ demand, index }: { demand: Demand; index?: number }
     </>
   );
 }
+
+/** Rows get the same query-cache objects between renders, so memo skips re-rendering unchanged rows. */
+export const DemandCard = memo(DemandCardBase);

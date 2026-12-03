@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Pressable, View } from "react-native";
 import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
@@ -21,7 +21,7 @@ const ACTIONS: Partial<Record<SupplierDemand["status"], Next[]>> = {
 export const orig = (s: SupplierDemand) => (typeof s.originalDemandId === "string" ? { _id: s.originalDemandId } : s.originalDemandId) as { _id: string; purchaserName?: string; note?: string; createdAt?: string };
 
 /** A demand slice in the stockist's inbox. Tap to expand the items; actions move it through the workflow. */
-export function InboxCard({ s, index }: { s: SupplierDemand; index: number }) {
+function InboxCardBase({ s, index }: { s: SupplierDemand; index: number }) {
   const t = useTheme();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -85,3 +85,6 @@ export function InboxCard({ s, index }: { s: SupplierDemand; index: number }) {
     </ReanimatedSwipeable>
   );
 }
+
+/** Rows get the same query-cache objects between renders, so memo skips re-rendering unchanged rows. */
+export const InboxCard = memo(InboxCardBase);

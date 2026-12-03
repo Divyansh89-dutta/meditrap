@@ -24,6 +24,10 @@ export function AnimatedList<T>({ renderItem, onRefresh, refreshing = false, con
     <View style={{ flex: 1 }}>
     {onRefresh && <PullIndicator scrollY={scrollY} refreshing={refreshing} />}
     <FlatList
+      // Smaller render window than FlatList's default (21 screens): long lists keep far fewer rows mounted. Callers can override.
+      initialNumToRender={10}
+      maxToRenderPerBatch={10}
+      windowSize={7}
       scrollEventThrottle={16}
       onScroll={(e) => { scrollY.value = e.nativeEvent.contentOffset.y; onScroll?.(e); }}
       {...rest}
