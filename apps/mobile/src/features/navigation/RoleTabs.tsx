@@ -9,6 +9,8 @@ export interface TabDef {
   icon: IconName;
   /** Filled variant shown when active. */
   iconActive: IconName;
+  /** Red dot on the tab: something here needs the user (e.g. the subscription is ending). */
+  dot?: boolean;
 }
 
 /** Floating animated tab bar for one role's tab group. */
@@ -19,7 +21,7 @@ export function RoleTabs({ tabs }: { tabs: TabDef[] }) {
         <Tabs.Screen
           key={t.name}
           name={t.name}
-          options={{ title: t.title, tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? t.iconActive : t.icon} size={size} color={color} /> }}
+          options={{ title: t.title, tabBarBadge: t.dot ? "" : undefined, tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? t.iconActive : t.icon} size={size} color={color} /> }}
         />
       ))}
     </Tabs>

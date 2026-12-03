@@ -42,7 +42,12 @@ export function usePushNotifications() {
       if (href) router.push(href);
     };
     open(Notifications.getLastNotificationResponse()); // app launched by tapping a notification
-    const received = Notifications.addNotificationReceivedListener((n) => { analytics.track(AnalyticsEvents.NOTIFICATION_RECEIVED); toast.info(n.request.content.title ?? "Meditrap", { message: n.request.content.body ?? undefined }); });
+    const received = Notifications.addNotificationReceivedListener((n) => {
+      analytics.track(AnalyticsEvents.NOTIFICATION_RECEIVED);
+      // In the foreground never jump to another screen on our own (disruptive): show a toast that opens it when tapped.
+      const href = routeForNotification(role, n.request.content.data as Record<string, unknown> | undefined);
+      toast.info(n.request.content.title ?? "Meditrap", { message: n.request.content.body ?? undefined, duration: 5000, onPress: href ? () => router.push(href) : undefined });
+    });
     const tapped = Notifications.addNotificationResponseReceivedListener(open);
     return () => { received.remove(); tapped.remove(); };
   }, [authed, role, router]);

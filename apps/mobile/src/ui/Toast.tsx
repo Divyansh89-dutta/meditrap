@@ -11,7 +11,7 @@ import { Icon, type IconName } from "./Icon";
 import { Text } from "./Text";
 
 export type ToastType = "success" | "error" | "info" | "warning";
-interface ToastItem { id: number; type: ToastType; title: string; message?: string; duration: number }
+interface ToastItem { id: number; type: ToastType; title: string; message?: string; duration: number; onPress?: () => void }
 interface ToastState { items: ToastItem[]; push: (t: Omit<ToastItem, "id">) => void; dismiss: (id: number) => void }
 
 let nextId = 1;
@@ -21,10 +21,11 @@ const useToastStore = create<ToastState>((set) => ({
   dismiss: (id) => set((s) => ({ items: s.items.filter((i) => i.id !== id) })),
 }));
 
-type Opts = { message?: string; duration?: number };
+/** `onPress`: tapping the toast runs it (e.g. open the screen a push notification is about) and dismisses the toast. */
+type Opts = { message?: string; duration?: number; onPress?: () => void };
 const show = (type: ToastType, title: string, o: Opts = {}) => {
   if (type === "success") haptic.success(); else if (type === "error") haptic.error(); else if (type === "warning") haptic.warning();
-  useToastStore.getState().push({ type, title, message: o.message, duration: o.duration ?? (type === "error" ? 5000 : 3000) });
+  useToastStore.getState().push({ type, title, message: o.message, duration: o.duration ?? (type === "error" ? 5000 : 3000), onPress: o.onPress });
 };
 
 /** Imperative API: works outside React (e.g. the API client's error handler). */
@@ -62,7 +63,7 @@ function ToastView({ item }: { item: ToastItem }) {
       <Animated.View entering={SlideInUp.springify().damping(16)} exiting={FadeOut.duration(180)}>
        <Animated.View style={style}>
         <Pressable
-          onPress={() => dismiss(item.id)}
+          onPress={() => { dismiss(item.id); item.onPress?.(); }}
           accessibilityRole="alert"
           accessibilityLiveRegion="assertive"
           accessibilityLabel={`${item.title}${item.message ? `. ${item.message}` : ""}`}

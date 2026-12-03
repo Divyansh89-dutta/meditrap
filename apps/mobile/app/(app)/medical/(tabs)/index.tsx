@@ -5,7 +5,7 @@ import { useAds } from "@api/hooks/useAds";
 import { useDemandList } from "@api/hooks/useDemands";
 import { prefetchList, useCount } from "@api/hooks/useInfiniteList";
 import { displayName } from "@api/types";
-import { AccountStatusCard } from "@features/home/AccountStatusCard";
+import { ExpiryBanner } from "@features/billing/ExpiryBanner";
 import { AdsCarousel } from "@features/common/AdsCarousel";
 import { AnnouncementsCarousel } from "@features/common/AnnouncementsCarousel";
 import { DemandCard } from "@features/medical/DemandCard";
@@ -41,7 +41,7 @@ export default function MedicalHome() {
 
   return (
     <TabScreen title={`Hello, ${name.split(" ")[0]}`} subtitle="What do you need today?" onRefresh={refresh} refreshing={demands.isRefetching}>
-      <AccountStatusCard />
+      <ExpiryBanner />
       <View style={{ flexDirection: "row", gap: t.spacing.md }}>
         <StatCard label="Demands sent" value={total.data ?? 0} icon="document-text-outline" index={0} onPress={() => router.push("/medical/demands")} />
         <StatCard label="Open urgent" value={open.data ?? 0} icon="flash-outline" index={1} onPress={() => router.push("/medical/urgent")} />

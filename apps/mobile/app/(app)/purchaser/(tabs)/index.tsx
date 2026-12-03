@@ -5,7 +5,7 @@ import { useUrgentList } from "@api/hooks/useUrgent";
 import { displayName } from "@api/types";
 import { AdsCarousel } from "@features/common/AdsCarousel";
 import { AnnouncementsCarousel } from "@features/common/AnnouncementsCarousel";
-import { AccountStatusCard } from "@features/home/AccountStatusCard";
+import { ExpiryBanner } from "@features/billing/ExpiryBanner";
 import { TabScreen } from "@features/navigation/TabScreen";
 import { PurchaserUrgentCard } from "@features/purchaser/PurchaserUrgentCard";
 import { useAuthStore } from "@store/authStore";
@@ -23,7 +23,7 @@ export default function PurchaserHome() {
 
   return (
     <TabScreen title={`Hello, ${name.split(" ")[0]}`} subtitle="Requests waiting for you" onRefresh={refresh} refreshing={feed.isRefetching}>
-      <AccountStatusCard />
+      <ExpiryBanner />
       <View style={{ flexDirection: "row", gap: t.spacing.md }}>
         <StatCard label="Open requests" value={open.data ?? 0} icon="flash-outline" index={0} onPress={() => router.push("/purchaser/urgent")} />
         <StatCard label="My active jobs" value={mine.data ?? 0} icon="bag-check-outline" index={1} onPress={() => router.push("/purchaser/urgent")} />

@@ -10,7 +10,8 @@ export function AccountStatusCard() {
   if (!access) return null;
   const toPlans = () => router.push("/subscription-plans");
 
-  if (access.subscriptionEndDate && new Date(access.subscriptionEndDate) > new Date())
+  // Any subscription date means a paid plan: still running, or ended (never show an ended plan as "trial ended").
+  if (access.subscriptionEndDate)
     return <SubscriptionBanner plan={access.subscriptionPlan} endDate={access.subscriptionEndDate} autoRenews={access.autoRenews} onRenew={toPlans} />;
   if (!access.trial.endDate) return null;
   return <TrialBanner daysRemaining={access.trial.active ? access.trial.daysRemaining : 0} onUpgrade={toPlans} />;

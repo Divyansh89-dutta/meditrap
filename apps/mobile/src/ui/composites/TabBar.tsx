@@ -14,6 +14,7 @@ const PAD = 6;
 interface ItemProps {
   focused: boolean;
   label: string;
+  /** A number or text in a pill; the empty string is a plain dot. */
   badge?: string | number;
   a11y: string;
   onPress: () => void;
@@ -40,7 +41,8 @@ function TabItem({ focused, label, badge, a11y, onPress, onLongPress, icon }: It
     >
       <Animated.View style={iconStyle}>
         {icon(color)}
-        {badge !== undefined && badge !== 0 && (
+        {badge === "" && <View accessibilityElementsHidden style={{ position: "absolute", top: -2, right: -4, width: 10, height: 10, borderRadius: 5, backgroundColor: t.colors.dangerFill, borderWidth: 1.5, borderColor: t.colors.background }} />}
+        {badge !== undefined && badge !== "" && badge !== 0 && (
           <View style={{ position: "absolute", top: -4, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: t.colors.dangerFill, alignItems: "center", justifyContent: "center" }}>
             <Text variant="labelSmall" style={{ color: t.colors.onDanger, fontSize: 10, lineHeight: 12, letterSpacing: 0 }}>{String(badge)}</Text>
           </View>
