@@ -3,7 +3,8 @@ import { Company } from "../models/Company.js";
 import { Medicine } from "../models/Medicine.js";
 import { Stockist } from "../models/Stockist.js";
 import { medicineSearchFilter } from "../services/medicineSearch.js";
-import { bustCatalog } from "../services/catalogCache.js";
+import { bustCatalog, bustCompanies } from "../services/catalogCache.js";
+import { cacheGet, cacheSet } from "../services/cache.js";
 import { audit } from "../utils/audit.js";
 import { notFound } from "../utils/errors.js";
 import { containsRx, paged } from "../utils/pagination.js";
@@ -22,12 +23,17 @@ async function stockistNames(ids: unknown[] | undefined) {
 // ---------- medicines ----------
 export async function listMedicines(req: Request, res: Response) {
   const q = req.query as unknown as Q;
+  const key = `medicines:${JSON.stringify([q, isAdminReq(req)])}`; // everything that changes the answer, including who is asking
+  const hit = await cacheGet(key);
+  if (hit) return void res.json(hit);
   const filter: Record<string, unknown> = {};
   if (!(q.includeInactive && isAdminReq(req))) filter.active = true;
   if (q.company) filter.company = q.company;
   if (q.category) filter.category = containsRx(q.category);
   const where = q.search ? await medicineSearchFilter(q.search, filter) : filter;
-  res.json(await paged(Medicine, where, { page: q.page, limit: q.limit, sort: { name: 1 } }));
+  const result = await paged(Medicine, where, { page: q.page, limit: q.limit, sort: { name: 1 } });
+  await cacheSet(key, result, 60);
+  res.json(result);
 }
 
 export async function createMedicine(req: Request, res: Response) {
@@ -36,7 +42,7 @@ export async function createMedicine(req: Request, res: Response) {
   if (b.company && !company) throw notFound("Company not found");
   const s = await stockistNames(b.stockists);
   const doc = await Medicine.create({ ...b, company: company?._id, companyName: company?.name, stockists: s.ids, stockistNames: s.names });
-  bustCatalog();
+  void bustCatalog();
   audit(req, "create", { id: doc._id, model: "Medicine" });
   res.status(201).json({ success: true, data: doc });
 }
@@ -59,7 +65,7 @@ export async function updateMedicine(req: Request, res: Response) {
   }
   const doc = await Medicine.findByIdAndUpdate(idOf(req), patch, { new: true, runValidators: true });
   if (!doc) throw notFound("Medicine not found");
-  bustCatalog();
+  void bustCatalog();
   audit(req, "update", { id: doc._id, model: "Medicine" });
   res.json({ success: true, data: doc });
 }
@@ -67,7 +73,7 @@ export async function updateMedicine(req: Request, res: Response) {
 export async function deleteMedicine(req: Request, res: Response) {
   const doc = await Medicine.findByIdAndUpdate(idOf(req), { active: false }, { new: true }); // soft delete
   if (!doc) throw notFound("Medicine not found");
-  bustCatalog();
+  void bustCatalog();
   audit(req, "delete", { id: doc._id, model: "Medicine" });
   res.json({ success: true, message: "Medicine deactivated" });
 }
@@ -75,16 +81,22 @@ export async function deleteMedicine(req: Request, res: Response) {
 // ---------- companies ----------
 export async function listCompanies(req: Request, res: Response) {
   const q = req.query as unknown as Q;
+  const key = `companies:${JSON.stringify([q, isAdminReq(req)])}`;
+  const hit = await cacheGet(key);
+  if (hit) return void res.json(hit);
   const filter: Record<string, unknown> = {};
   if (!(q.includeInactive && isAdminReq(req))) filter.active = true;
   if (q.search) filter.name = containsRx(q.search);
-  res.json(await paged(Company, filter, { page: q.page, limit: q.limit, sort: { name: 1 } }));
+  const result = await paged(Company, filter, { page: q.page, limit: q.limit, sort: { name: 1 } });
+  await cacheSet(key, result, 120);
+  res.json(result);
 }
 
 export async function createCompany(req: Request, res: Response) {
   const b = req.body as { stockists?: string[] } & Record<string, unknown>;
   const s = await stockistNames(b.stockists);
   const doc = await Company.create({ ...b, stockists: s.ids, stockistNames: s.names });
+  void bustCompanies();
   audit(req, "create", { id: doc._id, model: "Company" });
   res.status(201).json({ success: true, data: doc });
 }
@@ -100,6 +112,7 @@ export async function updateCompany(req: Request, res: Response) {
   const doc = await Company.findByIdAndUpdate(idOf(req), patch, { new: true, runValidators: true });
   if (!doc) throw notFound("Company not found");
   if (b.name) await Medicine.updateMany({ company: doc._id }, { companyName: doc.name }); // keep denormalised name in sync
+  void bustCompanies();
   audit(req, "update", { id: doc._id, model: "Company" });
   res.json({ success: true, data: doc });
 }
@@ -107,6 +120,7 @@ export async function updateCompany(req: Request, res: Response) {
 export async function deleteCompany(req: Request, res: Response) {
   const doc = await Company.findByIdAndUpdate(idOf(req), { active: false }, { new: true });
   if (!doc) throw notFound("Company not found");
+  void bustCompanies();
   audit(req, "delete", { id: doc._id, model: "Company" });
   res.json({ success: true, message: "Company deactivated" });
 }

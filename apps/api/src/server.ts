@@ -1,5 +1,6 @@
 import type { Server } from "node:http";
 import { initSentry } from "./config/sentry.js";
+import { connectRedis, disconnectRedis } from "./config/redis.js";
 import { connectDB, disconnectDB, ensureIndexes } from "./config/db.js";
 import { env, isProd } from "./config/env.js";
 import { ensureRateLimitIndex } from "./utils/rateLimitCleanup.js";
@@ -20,6 +21,7 @@ async function shutdown(reason: string, code = 0) {
   try {
     closeWebSocket();
     if (server) await new Promise<void>((res) => server!.close(() => res()));
+    await disconnectRedis();
     await disconnectDB();
   } finally {
     process.exit(code);
@@ -29,6 +31,7 @@ async function shutdown(reason: string, code = 0) {
 async function main() {
   initSentry();
   await connectDB();
+  await connectRedis(); // optional shared cache; never blocks start-up
   await ensureIndexes();
   await backfillMedicineSearch();
   if (isProd) await ensureRateLimitIndex(); // only prod uses the Mongo store

@@ -62,6 +62,10 @@ Expo's push service (it delivers through FCM and APNs), via `expo-server-sdk` in
 
 Responses over 1 KB are gzipped. Read-only catalogue GETs send `Cache-Control: private, max-age=N` with `Vary: Authorization` (medicines 60 s, companies 120 s, stockists 60 s, ads 60 s, admin dashboard 15 s), so a phone's HTTP cache never serves one account's response to the next. Admins get `no-store` on the editable lists (they would not see their own edits), and there is no stale-while-revalidate because ad media URLs are signed for 5 minutes. Not cached: auth, payments, billing, demands, urgent requests, announcements (per-user read state).
 
+## Server-side cache (Redis, optional)
+
+`REDIS_URL` turns on a shared JSON cache (`services/cache.ts`, ioredis); without it the same calls use a bounded in-memory map (500 entries, per process). MongoDB is always the source of truth, and Redis being down, slow or unconfigured is only a cache miss: commands fail at once (no offline queue, 500 ms timeout) and never fail a request. Cached: medicine list (60 s), company list (120 s), the public stockist list (60 s; admin views are never cached), the admin dashboard (15 s) and the demand-distribution catalogue (60 s). Keys contain every input that changes the answer, including whether the caller is an admin. Writes bust the matching prefix (SCAN, never KEYS). Not cached: ads (their media URLs are signed for 5 minutes) and announcements (per-user read state). Tests run with the cache off unless `CACHE_IN_TEST` is set.
+
 ## Uploads
 
 multer (memory, magic-byte sniffing) → `optimizeUpload` → Cloudinary (private/authenticated). `optimizeUpload` re-encodes every image with `sharp`: auto-rotate, fit inside a preset, strip all metadata (GPS, camera), then WebP (profile 512 px, ads 1080 px) or high-quality JPEG (licence/ID scans, 2048 px, so they stay zoomable for verification). Videos pass through (max 20 MB, at most 3 uploads in flight at once; a 4th gets `503 busy`, because uploads are held in memory). Response headers `X-Original-Size` / `X-Optimized-Size` show the saving. Undecodable images get a 400.
@@ -152,6 +156,7 @@ Copy `apps/api/.env.example` to `apps/api/.env`.
 | `CLOUDINARY_*` | prod | document uploads |
 | `SMTP_*` | prod | reset mail; in dev the mail text is logged instead |
 | `SENTRY_DSN` | optional | crash reporting; unset = off |
+| `REDIS_URL` | optional | shared cache (Upstash, Render Redis, or local `redis://localhost:6379`); unset = in-memory |
 | `EXPO_ACCESS_TOKEN` | optional | only if Enhanced Push Security is on in your Expo account |
 
 Blank values (`KEY=`, as copied from `.env.example`) count as not set. The API validates env at boot (zod) and refuses to start in production if a required value is missing. Mobile: `apps/mobile/.env.example` (`EXPO_PUBLIC_API_URL`, RevenueCat public keys, optional `EXPO_PUBLIC_SENTRY_DSN` and `EXPO_PUBLIC_MIXPANEL_TOKEN`; analytics events are listed in `apps/mobile/src/utils/analytics.ts`).

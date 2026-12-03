@@ -15,16 +15,17 @@ describe("log retention matches the privacy policy (12 months)", () => {
 
 describe("catalogue cache for demand distribution", () => {
   it("loads once per TTL window, reloads after being busted, and never keeps a failure", async () => {
-    process.env.CATALOG_CACHE_IN_TEST = "1"; // caching is off in tests by default (they write straight to the DB)
+    process.env.CACHE_IN_TEST = "1"; // caching is off in tests by default (they write straight to the DB)
     try {
       const { getCatalog, bustCatalog } = await import("../src/services/catalogCache.js");
       const spy = jest.spyOn(M.Medicine, "find");
       bustCatalog();
       const a = await getCatalog();
       const b = await getCatalog();
-      check("second call reuses the first result, one query", a === b && spy.mock.calls.length === 1, spy.mock.calls.length);
+      check("second call is served from the cache: same data, one query", JSON.stringify(a) === JSON.stringify(b) && spy.mock.calls.length === 1, spy.mock.calls.length);
       bustCatalog();
-      check("after busting it reloads", (await getCatalog()) !== a && spy.mock.calls.length === 2);
+      await getCatalog();
+      check("after busting it reloads", spy.mock.calls.length === 2, spy.mock.calls.length);
 
       bustCatalog();
       spy.mockImplementationOnce((() => ({ select: () => ({ lean: () => Promise.reject(new Error("db down")) }) })) as never);
@@ -33,7 +34,7 @@ describe("catalogue cache for demand distribution", () => {
       check("a failed load is not cached", Array.isArray(recovered[0]));
       spy.mockRestore();
     } finally {
-      delete process.env.CATALOG_CACHE_IN_TEST;
+      delete process.env.CACHE_IN_TEST;
     }
   });
 });

@@ -14,12 +14,15 @@ import { approveAccount, declineAccount } from "../services/adminService.js";
 import { audit } from "../utils/audit.js";
 import { badRequest, notFound } from "../utils/errors.js";
 import { containsRx, paged } from "../utils/pagination.js";
+import { cacheGet, cacheSet } from "../services/cache.js";
 import { generateSignedUrl } from "../utils/signedUrl.js";
 
 const idOf = (req: Request) => (req.params as { id: string }).id;
 const count = <T>(m: { countDocuments(f?: object): Promise<number> } & T, f: object = {}) => m.countDocuments(f);
 
 export async function dashboard(_req: Request, res: Response) {
+  const hit = await cacheGet("admin:dashboard"); // a dozen counts + an aggregation; 15 s old numbers are fine
+  if (hit) return void res.json(hit);
   const now = new Date();
   const [medicalOwners, pendingUsers, stockistsApproved, stockistsPending, purchasers, staffPending, demands, urgentPending, urgentOpen, activeSubs, revenue, ads] =
     await Promise.all([
@@ -36,7 +39,7 @@ export async function dashboard(_req: Request, res: Response) {
       Payment.aggregate<{ total: number }>([{ $match: { status: "captured" } }, { $group: { _id: null, total: { $sum: "$amount" } } }]),
       count(Ad, { isActive: true }),
     ]);
-  res.json({
+  const body = {
     success: true,
     data: {
       users: { medicalOwners, purchasers, pendingVerification: pendingUsers, activeSubscriptions: activeSubs },
@@ -47,7 +50,9 @@ export async function dashboard(_req: Request, res: Response) {
       ads: { active: ads },
       revenue: { totalPaise: revenue[0]?.total ?? 0 },
     },
-  });
+  };
+  await cacheSet("admin:dashboard", body, 15);
+  res.json(body);
 }
 
 export async function listUsers(req: Request, res: Response) {

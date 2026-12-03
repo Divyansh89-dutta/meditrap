@@ -1,15 +1,14 @@
-import { env } from "../config/env.js";
 import { Medicine } from "../models/Medicine.js";
 import { Stockist } from "../models/Stockist.js";
+import { cacheDel, cacheGet, cacheSet } from "./cache.js";
 
 /**
  * What demand distribution matches against: the active medicines and the approved stockists. Loading both on every
- * demand is O(catalogue) per request, so the result is shared for a short time. Writers call `bustCatalog()`;
- * the TTL only covers writes made by another server instance. Off in tests (unless CATALOG_CACHE_IN_TEST), which write straight to the database.
- *
- * ponytail: a per-process cache. With several instances a change can take up to 30 s to reach the others.
+ * demand is O(catalogue) per request, so the result is cached (Redis when configured, else in memory) for a minute.
+ * Writers call `bustCatalog()`; the TTL covers a bust that could not reach the cache (Redis down).
  */
-const ttl = () => (env.NODE_ENV === "test" && !process.env.CATALOG_CACHE_IN_TEST ? 0 : 30_000);
+const KEY = "catalog:active";
+const TTL_SEC = 60;
 
 const load = () =>
   Promise.all([
@@ -18,14 +17,17 @@ const load = () =>
   ]);
 type Catalog = Awaited<ReturnType<typeof load>>;
 
-let cached: { at: number; value: Promise<Catalog> } | undefined;
+let inflight: Promise<Catalog> | undefined;
 
-export function getCatalog(): Promise<Catalog> {
-  if (cached && Date.now() - cached.at < ttl()) return cached.value;
-  const value = load();
-  cached = { at: Date.now(), value };
-  value.catch(() => { if (cached?.value === value) cached = undefined; }); // never cache a failure
-  return value;
+export async function getCatalog(): Promise<Catalog> {
+  const hit = await cacheGet<Catalog>(KEY);
+  if (hit) return hit;
+  // Concurrent misses in this process share one database load.
+  inflight ??= load().then(async (fresh) => { await cacheSet(KEY, fresh, TTL_SEC); return fresh; }).finally(() => { inflight = undefined; });
+  return inflight;
 }
 
-export const bustCatalog = () => { cached = undefined; };
+/** Medicine / stockist writes: drop the matching catalogue and every cached medicine and stockist list. */
+export const bustCatalog = async (): Promise<void> => { await Promise.all([KEY, "medicines:*", "stockists:*"].map(cacheDel)); };
+/** Company writes (a rename also changes the company name shown on medicines). */
+export const bustCompanies = async (): Promise<void> => { await Promise.all(["companies:*", "medicines:*"].map(cacheDel)); };

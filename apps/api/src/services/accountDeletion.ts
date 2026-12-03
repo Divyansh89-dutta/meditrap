@@ -70,7 +70,7 @@ export async function deleteAccount(account: AccountDoc, role: Role): Promise<vo
       Company.updateMany({ stockists: id }, { $pull: { stockists: id } }),
       DemandMessage.updateMany({ senderId: id }, { senderName: DELETED }),
     ]);
-    bustCatalog();
+    void bustCatalog();
   }
 
   await Promise.all([RefreshToken.deleteMany({ userId: id }), AnnouncementRead.deleteMany({ userId: id })]);

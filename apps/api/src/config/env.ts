@@ -31,6 +31,8 @@ const schema = z
     PUBLIC_URL: optionalInDev,
     /** Crash reporting. Unset = Sentry fully off. */
     SENTRY_DSN: optionalInDev,
+    /** Optional shared cache (redis:// or rediss://). Unset = per-process in-memory cache. Never required, even in production. */
+    REDIS_URL: optionalInDev,
     /** Expo push: only needed if you enabled "Enhanced Security for Push Notifications" in your Expo account. */
     EXPO_ACCESS_TOKEN: optionalInDev,
   })

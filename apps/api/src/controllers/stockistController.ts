@@ -6,6 +6,7 @@ import { Stockist } from "../models/Stockist.js";
 import { medicineSearchFilter } from "../services/medicineSearch.js";
 import { bustCatalog } from "../services/catalogCache.js";
 import { sendToUser } from "../services/pushService.js";
+import { cacheGet, cacheSet } from "../services/cache.js";
 import { audit } from "../utils/audit.js";
 import { badRequest, forbidden, notFound } from "../utils/errors.js";
 import { containsRx, paged } from "../utils/pagination.js";
@@ -19,6 +20,10 @@ const PUBLIC_FIELDS = "name contactPerson phone address.city address.state compa
 export async function listStockists(req: Request, res: Response) {
   const q = req.query as unknown as { page: number; limit: number; search?: string; status?: string; medicine?: string; city?: string };
   const admin = isAdminReq(req);
+  // Admins see pending and declined stockists and change the list constantly: only the public (approved) view is cached.
+  const key = admin ? null : `stockists:${JSON.stringify(q)}`;
+  const hit = key ? await cacheGet(key) : null;
+  if (hit) return void res.json(hit);
   const filter: Record<string, unknown> = admin ? (q.status ? { status: q.status } : {}) : { status: "approved", approved: true };
   const and: Record<string, unknown>[] = [];
   if (q.search) and.push({ $or: [{ name: containsRx(q.search) }, { contactPerson: containsRx(q.search) }] });
@@ -30,7 +35,9 @@ export async function listStockists(req: Request, res: Response) {
     and.push({ $or: [{ _id: { $in: ids } }, { medicines: rx }] });
   }
   if (and.length) filter.$and = and;
-  res.json(await paged(Stockist, filter, { page: q.page, limit: q.limit, sort: { name: 1 }, ...(!admin && { select: PUBLIC_FIELDS }) }));
+  const result = await paged(Stockist, filter, { page: q.page, limit: q.limit, sort: { name: 1 }, ...(!admin && { select: PUBLIC_FIELDS }) });
+  if (key) await cacheSet(key, result, 60);
+  res.json(result);
 }
 
 export async function getStockist(req: Request, res: Response) {
@@ -50,7 +57,7 @@ export async function createStockist(req: Request, res: Response) {
     address: { street: b.street, city: b.city, state: b.state, pincode: b.pincode },
     approved: true, status: "approved", approvedAt: new Date(), approvedBy: req.user!._id, // admin-created = pre-approved
   });
-  bustCatalog();
+  void bustCatalog();
   audit(req, "create", { id: doc._id, model: "Stockist" });
   res.status(201).json({ success: true, data: doc });
 }
@@ -73,7 +80,7 @@ export async function updateStockist(req: Request, res: Response) {
   }
   const doc = await Stockist.findByIdAndUpdate(idOf(req), patch, { new: true, runValidators: true });
   if (!doc) throw notFound("Stockist not found");
-  bustCatalog(); // medicines / name changes affect matching
+  void bustCatalog(); // medicines / name changes affect matching
   if (admin) audit(req, "update", { id: doc._id, model: "Stockist" });
   res.json({ success: true, data: doc });
 }
@@ -86,7 +93,7 @@ export async function approveStockist(req: Request, res: Response) {
   );
   if (!doc) throw notFound("Stockist not found");
   void sendToUser(doc._id, "stockist", "Account approved", "Your Meditrap account is active. You can now receive demands.", { type: "account" });
-  bustCatalog();
+  void bustCatalog();
   audit(req, "approve", { id: doc._id, model: "Stockist" });
   res.json({ success: true, data: doc });
 }
@@ -98,7 +105,7 @@ export async function declineStockist(req: Request, res: Response) {
   if (!doc) throw notFound("Stockist not found");
   await RefreshToken.updateMany({ userId: doc._id, revokedAt: null }, { revokedAt: new Date() });
   void sendToUser(doc._id, "stockist", "Account not approved", "Your account could not be approved. Contact support for details.", { type: "account" });
-  bustCatalog();
+  void bustCatalog();
   audit(req, "decline", { id: doc._id, model: "Stockist" });
   res.json({ success: true, data: doc });
 }
@@ -111,7 +118,7 @@ export async function deleteStockist(req: Request, res: Response) {
     Company.updateMany({ stockists: doc._id }, { $pull: { stockists: doc._id, stockistNames: doc.name } }),
     RefreshToken.updateMany({ userId: doc._id, revokedAt: null }, { revokedAt: new Date() }),
   ]);
-  bustCatalog();
+  void bustCatalog();
   audit(req, "delete", { id: doc._id, model: "Stockist" });
   res.json({ success: true, message: "Stockist deleted" });
 }
