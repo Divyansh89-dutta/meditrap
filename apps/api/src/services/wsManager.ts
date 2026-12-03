@@ -9,6 +9,7 @@ import { loadUrgentThread, resolveDemandThread } from "./chatAccess.js";
 import type { AuthPrincipal } from "../models/roles.js";
 import { verifyAccessToken } from "../utils/tokenService.js";
 import { HttpError } from "../utils/errors.js";
+import { isPresentElsewhere, markAbsent, markPresent, publish, startBus, stopBus, type BusMessage } from "./wsBus.js";
 
 /**
  * Real-time chat. One socket per device at /ws; REST stays the source of truth (history, sending). The server pushes
@@ -26,8 +27,8 @@ import { HttpError } from "../utils/errors.js";
  * canonical room "demand:<supplierDemandId>" (the `key`). Broadcasts use the key: a stockist never sees another
  * stockist's thread on the same demand.
  *
- * ponytail: rooms live in this process's memory, which is right for one instance (Render starter). With several
- * instances add a pub/sub (Redis or Mongo change streams) in broadcastToRoom.
+ * Sockets and rooms live in this process's memory. With REDIS_URL set, broadcasts and "who is looking at this chat"
+ * also go through Redis (wsBus.ts), so several instances behave like one. Without it each instance serves its own sockets.
  */
 
 // ---- typed messages -------------------------------------------------------------------------------------------
@@ -89,12 +90,17 @@ const send = (ws: WebSocket, m: ServerMessage) => {
 };
 const joinKey = (room: string, stockistId?: string) => `${room}|${stockistId ?? ""}`;
 
+/** Removes `c` from a room and, if this was the user's last socket in it on this instance, tells Redis they left. */
+function removeFromRoom(c: Conn, key: string) {
+  const set = rooms.get(key);
+  set?.delete(c);
+  if (set && set.size === 0) rooms.delete(key);
+  const uid = c.user && String(c.user._id);
+  if (uid && ![...(set ?? [])].some((o) => String(o.user?._id) === uid)) markAbsent(key, uid);
+}
+
 function leaveAll(c: Conn) {
-  for (const key of new Set(c.joined.values())) {
-    const set = rooms.get(key);
-    set?.delete(c);
-    if (set && set.size === 0) rooms.delete(key);
-  }
+  for (const key of new Set(c.joined.values())) removeFromRoom(c, key);
   c.joined.clear();
 }
 
@@ -110,28 +116,49 @@ function drop(c: Conn) {
 }
 
 // ---- public API -----------------------------------------------------------------------------------------------
-/** Sends to every socket in a room (canonical key). */
-export function broadcastToRoom(room: string, payload: ServerMessage) {
+const localBroadcast = (room: string, payload: unknown) => {
   const set = rooms.get(room);
   if (!set) return;
   const data = JSON.stringify(payload);
   for (const c of set) if (c.ws.readyState === WebSocket.OPEN) c.ws.send(data);
+};
+const localSendToUser = (userId: string, payload: unknown) => {
+  const data = JSON.stringify(payload);
+  for (const c of byUser.get(userId) ?? []) if (c.ws.readyState === WebSocket.OPEN) c.ws.send(data);
+};
+const localDisconnect = (userId: string) => {
+  for (const c of [...(byUser.get(userId) ?? [])]) c.ws.close(4001, "account_deleted");
+};
+
+/** What another instance asked us to do for its sockets' counterparts on this one. */
+const deliverFromBus = (m: BusMessage) => {
+  if (m.kind === "room") localBroadcast(m.room, m.payload);
+  else if (m.kind === "user") localSendToUser(m.userId, m.payload);
+  else localDisconnect(m.userId);
+};
+
+/** Sends to every socket in a room (canonical key), on every instance. */
+export function broadcastToRoom(room: string, payload: ServerMessage) {
+  localBroadcast(room, payload);
+  publish({ kind: "room", room, payload });
 }
 
-/** True if any of the user's sockets is in the room (they are looking at the chat, so a push would be noise). */
-export function isUserInRoom(userId: unknown, room: string) {
+/** True if any of the user's sockets, on any instance, is in the room (they are looking at the chat, so a push would be noise). */
+export async function isUserInRoom(userId: unknown, room: string): Promise<boolean> {
   for (const c of rooms.get(room) ?? []) if (String(c.user?._id) === String(userId)) return true;
-  return false;
+  return isPresentElsewhere(room, String(userId));
 }
 
 /** Closes every socket of a user (account deleted): the app sees 4001, fails to refresh, and signs out. */
 export function disconnectUser(userId: string) {
-  for (const c of [...(byUser.get(userId) ?? [])]) c.ws.close(4001, "account_deleted");
+  localDisconnect(userId);
+  publish({ kind: "disconnect", userId });
 }
 
-/** Sends to every socket of one user. */
+/** Sends to every socket of one user, on every instance. */
 export function sendToUser(userId: string, payload: ServerMessage) {
-  for (const c of byUser.get(userId) ?? []) send(c.ws, payload);
+  localSendToUser(userId, payload);
+  publish({ kind: "user", userId, payload });
 }
 
 // ---- handlers -------------------------------------------------------------------------------------------------
@@ -174,6 +201,7 @@ async function join(c: Conn, room: string, stockistId?: string) {
   const set = rooms.get(key) ?? new Set<Conn>();
   rooms.set(key, set);
   set.add(c);
+  markPresent(key, String(u._id));
   send(c.ws, { type: "joined", room, key, ...(stockistId && { stockistId }) });
 }
 
@@ -182,11 +210,7 @@ function leave(c: Conn, room: string, stockistId?: string) {
   const key = c.joined.get(mine);
   if (!key) return;
   c.joined.delete(mine);
-  if (![...c.joined.values()].includes(key)) {
-    const set = rooms.get(key);
-    set?.delete(c);
-    if (set && set.size === 0) rooms.delete(key);
-  }
+  if (![...c.joined.values()].includes(key)) removeFromRoom(c, key);
   send(c.ws, { type: "left", room });
 }
 
@@ -261,7 +285,10 @@ export function initWebSocket(server: Server, opts: WsOptions = {}) {
   });
 
   // Protocol-level ping every 30s; whoever has not answered 10s later is dead (phone left the network, app killed).
+  startBus(deliverFromBus); // no-op without Redis
   heartbeat = setInterval(() => {
+    // keep this instance's presence entries alive (they expire after 90 s so a crashed instance cannot linger)
+    for (const [room, set] of rooms) for (const uid of new Set([...set].map((c) => String(c.user?._id)))) markPresent(room, uid);
     for (const c of conns.values()) {
       c.alive = false;
       c.ws.ping();
@@ -274,6 +301,7 @@ export function initWebSocket(server: Server, opts: WsOptions = {}) {
 
 /** For graceful shutdown: server.close() would otherwise wait on open sockets until the force-exit timer. */
 export function closeWebSocket() {
+  stopBus();
   clearInterval(heartbeat);
   for (const c of conns.values()) c.ws.close(1001, "server_shutdown");
   wss?.close();

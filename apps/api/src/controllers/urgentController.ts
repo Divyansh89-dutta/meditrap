@@ -121,7 +121,7 @@ export async function sendUrgentMessage(req: Request, res: Response) {
   void background(async () => {
     const toPurchaser = same(doc.createdBy, u._id);
     const to = toPurchaser ? doc.acceptedBy : doc.createdBy;
-    if (to && !isUserInRoom(to, urgentRoom(doc._id))) await sendToUser(to, toPurchaser ? "purchaser" : "medical_owner", name ?? "New message", snippet((req.body as { text: string }).text), { type: "urgent", id: String(doc._id) });
+    if (to && !(await isUserInRoom(to, urgentRoom(doc._id)))) await sendToUser(to, toPurchaser ? "purchaser" : "medical_owner", name ?? "New message", snippet((req.body as { text: string }).text), { type: "urgent", id: String(doc._id) });
   });
   broadcastToRoom(urgentRoom(doc._id), { type: "chat:message", room: urgentRoom(doc._id), message: msg });
   res.status(201).json({ success: true, data: msg });

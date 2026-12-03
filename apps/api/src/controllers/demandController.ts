@@ -150,7 +150,7 @@ export async function sendDemandMessage(req: Request, res: Response) {
     const toStockist = u.role !== "stockist";
     const demand = toStockist ? null : await Demand.findById(sd.originalDemandId).select("purchaserId").lean();
     const to = toStockist ? sd.stockistId : demand?.purchaserId;
-    if (to && !isUserInRoom(to, demandRoom(sd._id))) await sendToUser(to, toStockist ? "stockist" : "medical_owner", name ?? "New message", snippet(text), { type: "demand", id: String(sd.originalDemandId) });
+    if (to && !(await isUserInRoom(to, demandRoom(sd._id)))) await sendToUser(to, toStockist ? "stockist" : "medical_owner", name ?? "New message", snippet(text), { type: "demand", id: String(sd.originalDemandId) });
   });
   broadcastToRoom(demandRoom(sd._id), { type: "chat:message", room: demandRoom(sd._id), message: msg }); // everyone in this thread, including the sender's other devices
   res.status(201).json({ success: true, data: msg });

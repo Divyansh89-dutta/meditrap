@@ -46,7 +46,7 @@ Layers (API): `routes` (wiring only) → `controllers` (HTTP in/out) → `servic
 - **Server frames:** `authed`, `joined {room,key}`, `left`, `pong`, `chat:message {room:key, message}`, `error {code,message,room?}`.
 - **Liveness:** the server pings every 30 s and drops sockets that do not answer within 10 s; the app sends `{type:"ping"}` every 25 s and reconnects if no `pong` arrives. Reconnect backoff 1, 2, 4, 8 ... 30 s. The app disconnects in the background and reconnects on foreground.
 - **Limits:** 8 KB frames, 60 frames per 10 s per socket, 20 rooms per socket, 5 sockets per user, and at most 20 not-yet-authenticated sockets per client IP (the Express rate limiters do not see WebSockets). Deleting an account closes its sockets.
-- **Scaling:** rooms are in process memory, which is right for one instance. More than one instance needs a pub/sub behind `broadcastToRoom`.
+- **Scaling:** sockets and rooms are in each instance's memory. With `REDIS_URL` set (`services/wsBus.ts`), `broadcastToRoom`, `sendToUser` and `disconnectUser` are also published on one Redis channel; every instance delivers to its own sockets and ignores its own echo (matched by an instance id). "Is this user looking at this chat?", used to skip a redundant push, is kept as a sorted set per room and user (instance id scored by "alive until now + 90 s", refreshed by the heartbeat), so a crashed instance cannot suppress pushes for long. Redis down or unset = each instance serves its own sockets exactly as before; Redis errors never reach chat.
 
 ## Push notifications
 
