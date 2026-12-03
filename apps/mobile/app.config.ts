@@ -27,6 +27,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     buildNumber: "1",
     supportsTablet: false,
     config: { usesNonExemptEncryption: false },
+    // Universal links: needs apple-app-site-association hosted at https://medi-trap.com/.well-known/ (a manual step, see store/release-checklist.md).
+    associatedDomains: ["applinks:medi-trap.com"],
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
       NSCameraUsageDescription: "Meditrap uses the camera so you can photograph your drug licence, ID and profile picture for verification.",
@@ -37,6 +39,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     package: BUNDLE_ID,
     versionCode: 1,
     softwareKeyboardLayoutMode: "resize",
+    // App links: needs assetlinks.json hosted at https://medi-trap.com/.well-known/. Until it is, these links open in the browser.
+    intentFilters: [
+      { action: "VIEW", autoVerify: true, data: [{ scheme: "https", host: "medi-trap.com", pathPrefix: "/reset-password" }], category: ["BROWSABLE", "DEFAULT"] },
+    ],
     edgeToEdgeEnabled: true,
     predictiveBackGestureEnabled: false,
     adaptiveIcon: {

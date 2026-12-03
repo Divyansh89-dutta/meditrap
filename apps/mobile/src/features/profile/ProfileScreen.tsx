@@ -1,3 +1,4 @@
+import { versionLabel } from "@utils/version";
 import { useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { Linking, RefreshControl, View } from "react-native";
@@ -109,6 +110,7 @@ export default function ProfileScreen({ extras }: { extras?: ReactNode }) {
         <Button label="Sign out" variant="secondary" leftIcon="log-out-outline" onPress={() => setConfirmOut(true)} />
         <Button label="Delete my account" variant="ghost" leftIcon="trash-outline" onPress={() => { setPw(""); setPwError(null); setConfirmDelete(true); }} />
       </View>
+      <Text variant="bodySmall" color="textSecondary" align="center" accessibilityLabel={`App version ${versionLabel}`}>{versionLabel}</Text>
 
       <Modal visible={confirmOut} onClose={() => setConfirmOut(false)} title="Sign out?" message="You'll need to sign in again to use Meditrap.">
         <View style={{ gap: t.spacing.sm, marginTop: t.spacing.sm }}>

@@ -27,6 +27,9 @@ services:
       - { key: SMTP_USER, sync: false }
       - { key: SMTP_PASS, sync: false }
       - { key: SENTRY_DSN, sync: false }
+      - { key: APP_MIN_VERSION, sync: false }
+      - { key: APP_LATEST_VERSION, sync: false }
+      - { key: APP_STORE_URL_IOS, sync: false }
       - { key: REDIS_URL, sync: false }
       - { key: EXPO_ACCESS_TOKEN, sync: false }
       - { key: FRONTEND_URL, sync: false }

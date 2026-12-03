@@ -63,6 +63,8 @@ Work top to bottom. Items marked **GATE** block store submission.
 - [ ] API domain configured · SSL certificate active.
 - [ ] Rate limiting tested under load.
 - [ ] Account deletion working (in-app **and** web URL).
+- [ ] Universal / app links (optional, for `https://medi-trap.com/reset-password`): host `apple-app-site-association` and `assetlinks.json` under `https://medi-trap.com/.well-known/`. Until then those links open in the browser (the password-reset email links to the API's own `/reset-password` page, which hands off to the app, so reset works either way).
+- [ ] Force-update: after each store release set `APP_LATEST_VERSION` on the API; raise `APP_MIN_VERSION` only when old versions must stop working. Set `APP_STORE_URL_IOS` once the App Store listing exists.
 
 ## 6. After launch (first 30 days)
 - [ ] Reply to every review within 48 h; watch Android vitals (crash/ANR) and ASC crash reports.

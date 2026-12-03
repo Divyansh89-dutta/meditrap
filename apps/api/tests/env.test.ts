@@ -12,6 +12,15 @@ describe("environment parsing", () => {
     check("optional blanks are undefined, not errors", env.SENTRY_DSN === undefined && env.EXPO_ACCESS_TOKEN === undefined && env.REVENUECAT_SECRET_KEY === undefined);
     check("defaults survive", env.PORT === 5000 && env.SMTP_PORT === 587);
   });
+  it("app version settings: blank is unset, x.y.z is accepted, anything else is refused", () => {
+    const base = { ...example, ...secrets };
+    check("blank ok", parseEnv({ ...base, APP_MIN_VERSION: "" }).APP_MIN_VERSION === undefined);
+    check("1.2.3 ok", parseEnv({ ...base, APP_MIN_VERSION: "1.2.3", APP_LATEST_VERSION: "10.0.1" }).APP_LATEST_VERSION === "10.0.1");
+    for (const bad of ["1.2", "v1.2.3", "1.2.3-beta", "latest"]) {
+      let msg = ""; try { parseEnv({ ...base, APP_MIN_VERSION: bad }); } catch (e) { msg = String(e); }
+      check(`rejects ${bad}`, /APP_MIN_VERSION/.test(msg), msg);
+    }
+  });
   it("still refuses to boot without the required secrets", () => {
     let msg = "";
     try { parseEnv({ ...example }); } catch (e) { msg = String(e); }

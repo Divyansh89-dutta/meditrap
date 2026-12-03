@@ -81,6 +81,21 @@ describe("graceful shutdown", () => {
   });
 });
 
+describe("GET /api/app-config", () => {
+  it("is public and tells old app versions what to do", async () => {
+    const { env } = await import("../src/config/env.js");
+    const app = await loadApp();
+    const r = await request(app).get("/api/app-config");
+    check("200 with defaults, no token needed", r.status === 200 && r.body.minVersion === "1.0.0" && r.body.latestVersion === "1.0.0", r.body);
+    check("android store link by default, no iOS link until an App Store id is configured", /play\.google\.com.*com\.meditrap\.app/.test(r.body.storeUrl.android) && r.body.storeUrl.ios === undefined, r.body);
+    check("cacheable for 5 minutes", /max-age=300/.test(r.headers["cache-control"] ?? ""));
+    Object.assign(env, { APP_MIN_VERSION: "1.4.0", APP_LATEST_VERSION: "1.5.2", APP_STORE_URL_IOS: "https://apps.apple.com/app/id123" });
+    const cfg = await request(app).get("/api/app-config");
+    Object.assign(env, { APP_MIN_VERSION: undefined, APP_LATEST_VERSION: undefined, APP_STORE_URL_IOS: undefined });
+    check("reflects configuration", cfg.body.minVersion === "1.4.0" && cfg.body.latestVersion === "1.5.2" && cfg.body.storeUrl.ios === "https://apps.apple.com/app/id123", cfg.body);
+  });
+});
+
 describe("/health when the database is gone", () => {
   it("answers 503 (this is what makes Render restart the service) and says why", async () => {
     const app = await loadApp();
@@ -90,3 +105,4 @@ describe("/health when the database is gone", () => {
     check("503, db down, degraded", down.status === 503 && down.body.db === "down" && down.body.status === "degraded" && down.body.success === false, down.body);
   });
 });
+

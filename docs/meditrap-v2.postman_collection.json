@@ -58,6 +58,39 @@
   ],
   "item": [
     {
+      "name": "App",
+      "item": [
+        {
+          "name": "Minimum and latest app versions and store links (public)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/app-config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "app-config"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Public\n\nThe app calls this at launch: a version below minVersion is told to update."
+          }
+        }
+      ]
+    },
+    {
       "name": "Auth",
       "item": [
         {
@@ -1361,7 +1394,7 @@
                 },
                 {
                   "key": "after",
-                  "value": "2026-11-11T03:16:47.958Z",
+                  "value": "2026-12-03T05:04:48.984Z",
                   "disabled": true
                 },
                 {
@@ -1677,7 +1710,7 @@
                 },
                 {
                   "key": "after",
-                  "value": "2026-11-11T03:16:47.958Z",
+                  "value": "2026-12-03T05:04:48.985Z",
                   "disabled": true
                 },
                 {
@@ -2809,7 +2842,7 @@
                 },
                 {
                   "key": "expiresAt",
-                  "value": "2026-11-11T03:16:47.959Z",
+                  "value": "2026-12-03T05:04:48.986Z",
                   "type": "text"
                 },
                 {

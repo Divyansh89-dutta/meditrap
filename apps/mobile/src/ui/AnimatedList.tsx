@@ -3,6 +3,7 @@ import { type ReactElement } from "react";
 import { FlatList, RefreshControl, type FlatListProps, type ListRenderItemInfo } from "react-native";
 import Animated, { FadeInDown, FadeOut, LinearTransition, useSharedValue } from "react-native-reanimated";
 import { staggerDelay, useTheme } from "@theme";
+import { haptic } from "@utils/haptics";
 import { PullIndicator } from "./PullIndicator";
 
 export interface AnimatedListProps<T> extends Omit<FlatListProps<T>, "refreshControl" | "renderItem"> {
@@ -32,7 +33,7 @@ export function AnimatedList<T>({ renderItem, onRefresh, refreshing = false, con
       onScroll={(e) => { scrollY.value = e.nativeEvent.contentOffset.y; onScroll?.(e); }}
       {...rest}
       contentContainerStyle={[{ padding: t.spacing.lg, gap: t.spacing.md }, contentContainerStyle]}
-      refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ios ? "transparent" : t.colors.primary} colors={[t.colors.primary]} progressBackgroundColor={t.colors.surface} /> : undefined}
+      refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={() => { haptic.light(); onRefresh(); }} tintColor={ios ? "transparent" : t.colors.primary} colors={[t.colors.primary]} progressBackgroundColor={t.colors.surface} /> : undefined}
       renderItem={(info) => (
         <Animated.View entering={FadeInDown.delay(staggerDelay(info.index)).springify().damping(18)} exiting={FadeOut.duration(150)} layout={LinearTransition.springify().damping(20)}>
           {renderItem(info)}

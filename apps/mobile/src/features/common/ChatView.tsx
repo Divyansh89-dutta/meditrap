@@ -6,6 +6,7 @@ import { useChat, useSendMessage, type ChatScope } from "@api/hooks/useChat";
 import type { ChatMessage } from "@api/types";
 import { useAuthStore } from "@store/authStore";
 import { MAX_FONT_SCALE, useTheme } from "@theme";
+import { haptic } from "@utils/haptics";
 import { useDebounce } from "@utils/useDebounce";
 import { EmptyState, IconButton, Skeleton, Text, toast } from "@ui";
 
@@ -51,7 +52,7 @@ export function ChatView({ scope, enabled = true, readOnlyReason }: Props) {
     const body = text.trim();
     if (!body || send.isPending) return;
     setText("");
-    send.mutate(body, { onError: (e) => { setText(body); toast.error("Message not sent", { message: errorMessage(e) }); } });
+    send.mutate(body, { onSuccess: () => haptic.light(), onError: (e) => { setText(body); toast.error("Message not sent", { message: errorMessage(e) }); } });
   };
 
   return (

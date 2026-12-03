@@ -33,6 +33,8 @@ const ADMIN: Access = ["admin"];
 const OWNER: Access = ["medical_owner"];
 
 // ---------------- Auth (public, or authenticate-only)
+add("get", "/app-config", "App", "Minimum and latest app versions and store links (public)", "public", { gated: false, note: "The app calls this at launch: a version below minVersion is told to update." });
+
 const A = "Auth";
 add("post", "/auth/signup", A, "Register a pharmacy (starts the 90-day trial)", "public", { body: s.signupSchema, files: ["drugLicenseImage"], gated: false, note: "multipart/form-data" });
 add("post", "/auth/purchaser-signup", A, "Register a purchaser (starts the 90-day trial)", "public", { body: s.purchaserSignupSchema, files: ["aadharImage", "photo"], gated: false, note: "multipart/form-data" });

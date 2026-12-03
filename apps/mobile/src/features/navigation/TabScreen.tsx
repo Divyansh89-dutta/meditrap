@@ -1,3 +1,4 @@
+import { haptic } from "@utils/haptics";
 import type { ReactNode } from "react";
 import { Platform, RefreshControl, View } from "react-native";
 import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
@@ -24,7 +25,7 @@ export function TabScreen({ children, onRefresh, refreshing = false, ...header }
         scrollEventThrottle={16}
         contentContainerStyle={{ padding: t.spacing.lg, gap: t.spacing.lg, paddingBottom: TAB_BAR_CLEARANCE + t.spacing.xl }}
         showsVerticalScrollIndicator={false}
-        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Platform.OS === "ios" ? "transparent" : t.colors.primary} colors={[t.colors.primary]} progressBackgroundColor={t.colors.surface} /> : undefined}
+        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={() => { haptic.light(); onRefresh(); }} tintColor={Platform.OS === "ios" ? "transparent" : t.colors.primary} colors={[t.colors.primary]} progressBackgroundColor={t.colors.surface} /> : undefined}
       >
         {children}
       </Animated.ScrollView>

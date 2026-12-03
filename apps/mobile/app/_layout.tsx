@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { queryClient } from "@api/queryClient";
 import { bootstrapSession } from "@features/auth/bootstrap";
+import { UpdateGate } from "@features/common/UpdateGate";
 import { OfflineBanner } from "@features/network/OfflineBanner";
 import { useAuthStore } from "@store/authStore";
 import { ThemeProvider, useTheme } from "@theme";
@@ -94,6 +95,7 @@ function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <ThemeProvider>
             <RootStack />
+            <UpdateGate />
             <OfflineBanner />
             <ToastHost />
           </ThemeProvider>

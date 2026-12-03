@@ -4,7 +4,13 @@
 > Interactive docs: `/api/docs` (Swagger UI) · machine-readable: `/api/openapi.json` · Postman: `docs/meditrap-v2.postman_collection.json`.
 > **Gate** = also requires an active trial or paid subscription (`403` with a `code` otherwise). Errors: `{ success:false, message, code?, errors? }`. Lists: `{ success, data, page, limit, total, pages }`.
 
-85 operations.
+86 operations.
+
+## App
+
+| Method | Path | Who | Gate | What |
+|---|---|---|---|---|
+| `GET` | `/api/app-config` | public | no | Minimum and latest app versions and store links (public) |
 
 ## Auth
 

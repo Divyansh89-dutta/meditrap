@@ -46,7 +46,7 @@ Expo Go is enough for most screens; RevenueCat, Skia and Razorpay need a dev bui
 |---|---|
 | `npm run typecheck` | `tsc` for API and mobile |
 | `npm run lint` | ESLint (mobile) |
-| `npm test` | API tests (Jest + mongodb-memory-server, 227 tests) |
+| `npm test` | API tests (Jest + mongodb-memory-server, 229 tests) |
 | `npm run build` | compile the API to `apps/api/dist` |
 | `npm run check` | typecheck + lint + test + build |
 | `npm run docs:generate` | regenerate OpenAPI, Postman and `docs/API.md` from the route catalog |

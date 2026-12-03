@@ -2,6 +2,8 @@ import "dotenv/config";
 import { z } from "zod";
 
 /** `KEY=` (copied from .env.example, or a blank value on the host) means "not set", not "invalid". */
+/** A plain x.y.z version, blank = unset. */
+const optionalVersion = z.preprocess((v) => (v === "" ? undefined : v), z.string().regex(/^\d+\.\d+\.\d+$/, "must look like 1.2.3").optional());
 const optionalInDev = z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional());
 
 const schema = z
@@ -33,6 +35,12 @@ const schema = z
     MEDITRAP_JOB: optionalInDev,
     /** Crash reporting. Unset = Sentry fully off. */
     SENTRY_DSN: optionalInDev,
+    /** Oldest app version still allowed to run (older ones are asked to update), and the newest published one. Default 1.0.0. */
+    APP_MIN_VERSION: optionalVersion,
+    APP_LATEST_VERSION: optionalVersion,
+    /** Store pages the app opens for an update. The iOS one has no default: it needs your App Store id. */
+    APP_STORE_URL_IOS: optionalInDev,
+    APP_STORE_URL_ANDROID: optionalInDev,
     /** Optional shared cache (redis:// or rediss://). Unset = per-process in-memory cache. Never required, even in production. */
     REDIS_URL: optionalInDev,
     /** Expo push: only needed if you enabled "Enhanced Security for Push Notifications" in your Expo account. */

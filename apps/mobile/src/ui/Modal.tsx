@@ -1,5 +1,5 @@
 import { BlurView } from "expo-blur";
-import { Modal as RNModal, Platform, Pressable, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Modal as RNModal, Platform, Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut, ZoomIn, ZoomOut } from "react-native-reanimated";
 import type { ReactNode } from "react";
 import { useTheme } from "@theme";
@@ -28,7 +28,7 @@ export function Modal({ visible, onClose, title, message, children, dismissible 
         )}
         <Pressable accessibilityRole="button" accessibilityLabel="Close dialog" accessibilityElementsHidden={!dismissible} disabled={!dismissible} onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: Platform.OS === "web" ? "transparent" : t.colors.overlay }]} />
       </Animated.View>
-      <View pointerEvents="box-none" style={{ flex: 1, justifyContent: "center", padding: t.spacing.xl }} accessibilityViewIsModal>
+      <KeyboardAvoidingView pointerEvents="box-none" behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, justifyContent: "center", padding: t.spacing.xl }} accessibilityViewIsModal>
         <Animated.View
           entering={ZoomIn.springify().damping(16)}
           exiting={ZoomOut.duration(140)}
@@ -38,7 +38,7 @@ export function Modal({ visible, onClose, title, message, children, dismissible 
           {message && <Text variant="bodyLarge" color="textSecondary">{message}</Text>}
           {children}
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </RNModal>
   );
 }

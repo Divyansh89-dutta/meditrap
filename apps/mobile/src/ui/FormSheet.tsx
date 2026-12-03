@@ -24,7 +24,7 @@ export function FormSheet({ visible, title, onClose, onSubmit, submitLabel = "Sa
   const insets = useSafeAreaInsets();
   return (
     <RNModal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.colors.background }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.colors.background }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <View style={{ paddingTop: insets.top + t.spacing.sm, paddingHorizontal: t.spacing.lg, paddingBottom: t.spacing.md, flexDirection: "row", alignItems: "center", gap: t.spacing.sm, borderBottomWidth: 1, borderBottomColor: t.colors.border }}>
           <IconButton icon="close" accessibilityLabel="Close" onPress={onClose} style={{ marginLeft: -t.spacing.sm }} />
           <Text variant="headlineMedium" style={{ flex: 1 }} accessibilityRole="header" numberOfLines={1}>{title}</Text>
