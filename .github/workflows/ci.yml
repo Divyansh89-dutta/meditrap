@@ -21,7 +21,7 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check branch name
         env:
           HEAD_REF: ${{ github.head_ref }} # via env: branch names are user-controlled text
@@ -31,8 +31,8 @@ jobs:
   lint-and-typecheck:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
           cache: npm # caches ~/.npm keyed on package-lock.json
@@ -44,14 +44,14 @@ jobs:
     runs-on: ubuntu-latest
     needs: lint-and-typecheck
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci -w apps/api # API only: skips ~600 MB of Expo dependencies
       # mongodb-memory-server downloads a mongod binary on first run; keep it between runs.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/mongodb-binaries
           key: mongod-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -59,7 +59,7 @@ jobs:
         env:
           # Tests set their own secrets (apps/api/tests/setupEnv.ts) and use an in-memory MongoDB: no external services.
           NODE_ENV: test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() # a coverage report is most useful when the run failed
         with:
           name: api-coverage
@@ -70,14 +70,14 @@ jobs:
     runs-on: ubuntu-latest
     needs: test-api
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci -w apps/api
       - run: npm run build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: api-dist
           path: apps/api/dist/
