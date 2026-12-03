@@ -8,6 +8,8 @@ declare global {
       user?: AuthPrincipal;
       /** Hydrated account document (no password). Set by `authenticate`. */
       account?: AccountDoc;
+      /** Set by the requestId middleware on every request. */
+      requestId?: string;
     }
   }
 }

@@ -8,7 +8,13 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function connectDB(retries = 5, baseDelayMs = 1000): Promise<typeof mongoose> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await mongoose.connect(env.MONGO_URI, { serverSelectionTimeoutMS: 10_000 });
+      return await mongoose.connect(env.MONGO_URI, {
+        serverSelectionTimeoutMS: 10_000,
+        maxPoolSize: 20, // driver default is 100; a small instance needs far fewer, and every instance multiplies the Atlas connection count
+        heartbeatFrequencyMS: 10_000, // notice an Atlas failover sooner
+        retryWrites: true,
+        w: "majority",
+      });
     } catch (err) {
       if (attempt >= retries) throw err;
       const delay = baseDelayMs * 2 ** (attempt - 1);

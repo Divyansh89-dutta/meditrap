@@ -8,7 +8,7 @@ import { captureException } from "../config/sentry.js";
 import { HttpError } from "../utils/errors.js";
 
 const send = (res: Response, status: number, message: string, extra: Record<string, unknown> = {}) =>
-  res.status(status).json({ success: false, message, ...extra });
+  res.status(status).json({ success: false, message, ...extra, requestId: res.getHeader("X-Request-Id") }); // lets a user quote the id in a bug report
 
 /** Consistent error shape: { success:false, message, code?, errors? } */
 export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction) {

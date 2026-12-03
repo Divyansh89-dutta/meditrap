@@ -3,6 +3,7 @@ import { initSentry } from "./config/sentry.js";
 import { connectRedis, disconnectRedis } from "./config/redis.js";
 import { connectDB, disconnectDB, ensureIndexes } from "./config/db.js";
 import { env, isProd } from "./config/env.js";
+import { startDraining } from "./utils/lifecycle.js";
 import { ensureRateLimitIndex } from "./utils/rateLimitCleanup.js";
 import { createApp } from "./app.js";
 import { backfillMedicineSearch } from "./services/medicineSearch.js";
@@ -19,8 +20,17 @@ async function shutdown(reason: string, code = 0) {
   const force = setTimeout(() => process.exit(1), 10_000);
   force.unref();
   try {
+    startDraining(); // responses still in flight now carry "Connection: close"
     closeWebSocket();
-    if (server) await new Promise<void>((res) => server!.close(() => res()));
+    if (server) {
+      const s = server;
+      const open = await new Promise<number>((res) => s.getConnections((_e, n) => res(n)));
+      console.log(`[server] ${open} connection(s) open at shutdown`);
+      const closed = new Promise<void>((res) => s.close(() => res())); // stops accepting; resolves when every connection has ended
+      s.closeIdleConnections(); // idle keep-alive sockets would otherwise hold close() open for up to 65 s
+      setTimeout(() => s.closeAllConnections(), 8_000).unref(); // anything still running after 8 s is cut, just before the 10 s hard stop
+      await closed;
+    }
     await disconnectRedis();
     await disconnectDB();
   } finally {

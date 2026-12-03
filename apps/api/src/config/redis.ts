@@ -21,6 +21,12 @@ export function getRedis(): Redis | null {
   return client;
 }
 
+/** For /health: "not_configured" without REDIS_URL, otherwise whether the connection is ready right now. */
+export function redisStatus(): "up" | "down" | "not_configured" {
+  const r = getRedis();
+  return !r ? "not_configured" : r.status === "ready" ? "up" : "down";
+}
+
 export async function connectRedis(): Promise<void> {
   const r = getRedis();
   if (!r) return;

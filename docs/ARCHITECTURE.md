@@ -69,6 +69,13 @@ The app prefetches what the user is likely to open next: the Urgent tab's first 
 
 `REDIS_URL` turns on a shared JSON cache (`services/cache.ts`, ioredis); without it the same calls use a bounded in-memory map (500 entries, per process). MongoDB is always the source of truth, and Redis being down, slow or unconfigured is only a cache miss: commands fail at once (no offline queue, 500 ms timeout) and never fail a request. Cached: medicine list (60 s), company list (120 s), the public stockist list (60 s; admin views are never cached), the admin dashboard (15 s) and the demand-distribution catalogue (60 s). Keys contain every input that changes the answer, including whether the caller is an admin. Writes bust the matching prefix (SCAN, never KEYS). Not cached: ads (their media URLs are signed for 5 minutes) and announcements (per-user read state). Tests run with the cache off unless `CACHE_IN_TEST` is set.
 
+## Operations
+
+- **`GET /health`:** `{ success, status: "ok" | "degraded", db, redis: "up" | "down" | "not_configured", rateLimitStore, uptime, timestamp }`. Only the database decides the HTTP status (503 when it is down, which makes Render restart the service); Redis down is `degraded` but still 200, because the cache falls back to memory. No latency probes: it stays instant.
+- **Request ids:** every response has `X-Request-Id` (the caller's if it is 1 to 64 characters of `A-Za-z0-9._-`, otherwise a UUID), every access-log line carries it, and every error body repeats it as `requestId`, so a user's "it failed" maps to one log line.
+- **Shutdown:** on SIGTERM the server stops accepting, marks in-flight responses `Connection: close`, closes WebSockets and idle keep-alive sockets at once, cuts anything still running after 8 s, then closes Redis and MongoDB (hard stop at 10 s). With an idle keep-alive client open it exits in milliseconds instead of hanging until the 10 s force-kill.
+- **Headers:** `helmet` (nosniff, HSTS, no `X-Powered-By`, `X-Frame-Options: DENY`). MongoDB pool: 20 connections, 10 s heartbeat, `w: majority`.
+
 ## Scheduled jobs
 
 Two Render cron services (`render.yaml`) run `node apps/api/dist/scripts/cron.js <task>`, which connects to MongoDB, runs the task and exits (locally: `npm run cron -- <task>`):
