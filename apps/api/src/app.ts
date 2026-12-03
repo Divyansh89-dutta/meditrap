@@ -1,3 +1,4 @@
+import compression from "compression";
 import cors from "cors";
 import express, { type Express } from "express";
 import helmet from "helmet";
@@ -33,6 +34,7 @@ export function createApp(): Express {
   app.get("/api/openapi.json", (_req, res) => void res.json(openApiDocument));
 
   app.use(helmet());
+  app.use(compression({ threshold: 1024 })); // gzip JSON lists; tiny responses are not worth the CPU
   const allowed = new Set(env.FRONTEND_URL.split(",").map((s) => s.trim().replace(/\/+$/, "")).filter(Boolean));
   app.use(
     cors({

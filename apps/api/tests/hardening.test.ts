@@ -76,3 +76,33 @@ describe("concurrent upload cap", () => {
     check("a dropped connection frees one slot, only once", !call(res()) && call(res())?.status === 503);
   });
 });
+
+describe("compression and cache headers", () => {
+  it("gzips big JSON lists; sets private, per-account cache headers on read-only catalogue routes; leaves the rest alone", async () => {
+    const request = (await import("supertest")).default;
+    const { loadApp, client, token } = await import("./helpers.js");
+    await mk.owner("c1@x.com");
+    await mk.admin("cadmin@x.com");
+    await M.Medicine.insertMany(Array.from({ length: 40 }, (_, i) => ({ name: `Medicine number ${i}`, genericName: "Generic", nameLower: `medicine number ${i}`, genericLower: "generic" })));
+    const app = await loadApp();
+    const api = client(app);
+    const [u, a] = [await token(app, "c1@x.com"), await token(app, "cadmin@x.com", "admin")];
+
+    const big = await request(app).get("/api/medicine?limit=40").set("Authorization", `Bearer ${u}`).set("Accept-Encoding", "gzip");
+    check("gzip on a large list", big.headers["content-encoding"] === "gzip" && big.body.data.length === 40, big.headers);
+    check("tiny responses are not compressed", !(await request(app).get("/health").set("Accept-Encoding", "gzip")).headers["content-encoding"]);
+
+    const med = await api("get", "/medicine", u);
+    check("medicine: private, 60 s, varies by account", med.headers["cache-control"] === "private, max-age=60" && /authorization/i.test(med.headers["vary"] ?? ""), med.headers);
+    check("company 120 s", (await api("get", "/company", u)).headers["cache-control"] === "private, max-age=120");
+    check("stockist 60 s", (await api("get", "/stockist", u)).headers["cache-control"] === "private, max-age=60");
+    const ads = await api("get", "/ads", u);
+    check("ads: 60 s and NO stale-while-revalidate (their media URLs expire after 5 min)", ads.headers["cache-control"] === "private, max-age=60", ads.headers);
+    check("admins are never cached on these lists (they edit them)", (await api("get", "/medicine", a)).headers["cache-control"] === "no-store");
+    check("admin dashboard: 15 s", (await api("get", "/admin/dashboard", a)).headers["cache-control"] === "private, max-age=15");
+
+    check("announcements are per-user (read state): no cache header", !(await api("get", "/announcements", u)).headers["cache-control"]);
+    check("demand data is live: no cache header", !(await api("get", "/demand", u)).headers["cache-control"]);
+    check("auth/me: no cache header", !(await api("get", "/auth/me", u)).headers["cache-control"]);
+  });
+});

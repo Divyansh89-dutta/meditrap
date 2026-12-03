@@ -1,3 +1,4 @@
+import { cacheControl } from "../utils/cacheHeaders.js";
 import { Router } from "express";
 import * as c from "../controllers/adminController.js";
 import { isAdmin } from "../middlewares/authorize.js";
@@ -8,7 +9,7 @@ import { idParams } from "../validators/schemas.js";
 const r = Router();
 r.use(isAdmin); // whole router is admin-only
 
-r.get("/dashboard", c.dashboard);
+r.get("/dashboard", cacheControl(15, { admins: true }), c.dashboard);
 r.get("/users", validateQuery(adminUsersQuery), c.listUsers);
 r.get("/pending-verifications", c.pendingVerifications);
 r.patch("/users/:id/approve", validateParams(idParams), c.approveUser);

@@ -58,6 +58,10 @@ Expo's push service (it delivers through FCM and APNs), via `expo-server-sdk` in
 - **Dead tokens:** accepted tickets are remembered (`PushTicket`, 2-day TTL); every 30 minutes the server asks Expo for the receipts and deletes the tokens of uninstalled apps (`DeviceNotRegistered` is reported mostly in receipts, not tickets).
 - **Not built:** subscription-expiry reminders (needs a scheduler).
 
+## Compression and HTTP caching
+
+Responses over 1 KB are gzipped. Read-only catalogue GETs send `Cache-Control: private, max-age=N` with `Vary: Authorization` (medicines 60 s, companies 120 s, stockists 60 s, ads 60 s, admin dashboard 15 s), so a phone's HTTP cache never serves one account's response to the next. Admins get `no-store` on the editable lists (they would not see their own edits), and there is no stale-while-revalidate because ad media URLs are signed for 5 minutes. Not cached: auth, payments, billing, demands, urgent requests, announcements (per-user read state).
+
 ## Uploads
 
 multer (memory, magic-byte sniffing) → `optimizeUpload` → Cloudinary (private/authenticated). `optimizeUpload` re-encodes every image with `sharp`: auto-rotate, fit inside a preset, strip all metadata (GPS, camera), then WebP (profile 512 px, ads 1080 px) or high-quality JPEG (licence/ID scans, 2048 px, so they stay zoomable for verification). Videos pass through (max 20 MB, at most 3 uploads in flight at once; a 4th gets `503 busy`, because uploads are held in memory). Response headers `X-Original-Size` / `X-Optimized-Size` show the saving. Undecodable images get a 400.

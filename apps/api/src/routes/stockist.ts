@@ -1,3 +1,4 @@
+import { cacheControl } from "../utils/cacheHeaders.js";
 import { Router } from "express";
 import * as c from "../controllers/stockistController.js";
 import { authorize, isAdmin } from "../middlewares/authorize.js";
@@ -8,7 +9,7 @@ import { idParams, stockistSignupSchema } from "../validators/schemas.js";
 const r = Router();
 const id = validateParams(idParams);
 
-r.get("/", validateQuery(stockistListQuery), c.listStockists);
+r.get("/", cacheControl(60), validateQuery(stockistListQuery), c.listStockists);
 r.post("/", isAdmin, validateBody(stockistSignupSchema), c.createStockist);
 r.get("/:id", id, c.getStockist);
 r.put("/:id", authorize("admin", "stockist"), id, validateBody(updateStockistSchema), c.updateStockist);
