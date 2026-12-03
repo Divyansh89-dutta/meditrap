@@ -25,6 +25,11 @@ export interface ISubscription {
   autoRenews?: boolean;
   /** Timestamp of the last store billing event applied (ignores out-of-order deliveries). */
   billingEventAt?: Date;
+  /**
+   * Expiry reminders already sent for the CURRENT subscription period (`forEndDate`). A renewal changes the end date,
+   * which starts a fresh set. Written only by services/subscriptionReminder.ts; never sent to clients.
+   */
+  lastSubscriptionReminder?: { forEndDate: Date; tier: number; sentAt: Date; tiers: number[] };
   pendingPlanKey?: string;
   verifiedAt?: Date;
   verifiedBy?: Types.ObjectId;
@@ -40,6 +45,8 @@ export interface IPasswordReset {
 }
 
 /** Schema fragment shared by User and Purchaser. paymentStatus defaults to "unpaid" (old app defaulted to "paid"). */
+const reminderSchema = new Schema({ forEndDate: Date, tier: Number, sentAt: Date, tiers: [Number] }, { _id: false });
+
 export const subscriptionFields = {
   accountStatus: { type: String, enum: ACCOUNT_STATUS, default: "active", index: true },
   paymentStatus: { type: String, enum: PAYMENT_STATUS, default: "unpaid" },
@@ -53,6 +60,7 @@ export const subscriptionFields = {
   billingProvider: { type: String, enum: [...BILLING_PROVIDERS, null], default: null },
   autoRenews: { type: Boolean, default: false },
   billingEventAt: Date,
+  lastSubscriptionReminder: { type: reminderSchema, default: undefined, select: false },
   pendingPlanKey: { type: String, trim: true },
   verifiedAt: Date,
   verifiedBy: { type: Schema.Types.ObjectId, ref: "User" },

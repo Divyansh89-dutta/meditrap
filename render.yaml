@@ -31,3 +31,41 @@ services:
       - { key: EXPO_ACCESS_TOKEN, sync: false }
       - { key: FRONTEND_URL, sync: false }
       - { key: PUBLIC_URL, sync: false }
+
+  # --- Scheduled jobs (run `node dist/scripts/cron.js <task>`, then exit) ---
+  # MEDITRAP_JOB=1 skips the web service's production checklist: a job needs the database (and mail/push for reminders),
+  # not Cloudinary, RevenueCat and the rest. The JWT secrets are required by the shared config but unused here.
+  - type: cron
+    name: meditrap-subscription-reminders
+    runtime: node
+    schedule: "30 3 * * *" # 03:30 UTC = 09:00 IST, daily
+    buildCommand: npm ci -w apps/api --include=dev && npm run build -w apps/api
+    startCommand: node apps/api/dist/scripts/cron.js remind-subscriptions
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: NODE_VERSION, value: "20" }
+      - { key: MEDITRAP_JOB, value: "1" }
+      - { key: MONGO_URI, sync: false }
+      - { key: JWT_ACCESS_SECRET, generateValue: true }
+      - { key: JWT_REFRESH_SECRET, generateValue: true }
+      - { key: SMTP_HOST, sync: false }
+      - { key: SMTP_PORT, value: "587" }
+      - { key: SMTP_USER, sync: false }
+      - { key: SMTP_PASS, sync: false }
+      - { key: EXPO_ACCESS_TOKEN, sync: false }
+      - { key: SENTRY_DSN, sync: false }
+
+  - type: cron
+    name: meditrap-cleanup
+    runtime: node
+    schedule: "30 21 * * *" # 21:30 UTC = 03:00 IST, daily
+    buildCommand: npm ci -w apps/api --include=dev && npm run build -w apps/api
+    startCommand: node apps/api/dist/scripts/cron.js cleanup
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: NODE_VERSION, value: "20" }
+      - { key: MEDITRAP_JOB, value: "1" }
+      - { key: MONGO_URI, sync: false }
+      - { key: JWT_ACCESS_SECRET, generateValue: true }
+      - { key: JWT_REFRESH_SECRET, generateValue: true }
+      - { key: SENTRY_DSN, sync: false }

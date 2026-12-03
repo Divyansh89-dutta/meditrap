@@ -18,7 +18,8 @@
     "build": "npm run build -w apps/api",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "docs:generate": "npm run docs:generate -w apps/api",
-    "prepare": "husky || true"
+    "prepare": "husky || true",
+    "cron": "npm run cron -w apps/api --"
   },
   "devDependencies": {
     "husky": "^9.1.7",

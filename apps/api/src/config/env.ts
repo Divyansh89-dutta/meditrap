@@ -29,6 +29,8 @@ const schema = z
     FRONTEND_URL: z.string().default(""),
     /** This API's own public base URL (https://…, no trailing slash). The password-reset email links to `<PUBLIC_URL>/reset-password`. */
     PUBLIC_URL: optionalInDev,
+    /** Set by scheduled jobs (render.yaml cron services): they need the database and little else, so the full production checklist is skipped. */
+    MEDITRAP_JOB: optionalInDev,
     /** Crash reporting. Unset = Sentry fully off. */
     SENTRY_DSN: optionalInDev,
     /** Optional shared cache (redis:// or rediss://). Unset = per-process in-memory cache. Never required, even in production. */
@@ -37,7 +39,7 @@ const schema = z
     EXPO_ACCESS_TOKEN: optionalInDev,
   })
   .superRefine((v, ctx) => {
-    if (v.NODE_ENV !== "production") return;
+    if (v.NODE_ENV !== "production" || v.MEDITRAP_JOB) return;
     const required = [
       "REVENUECAT_WEBHOOK_AUTH", "REVENUECAT_SECRET_KEY",
       "CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET",

@@ -56,7 +56,7 @@ Expo's push service (it delivers through FCM and APNs), via `expo-server-sdk` in
 - **Events:** new demand (matched stockists), demand status change (pharmacy), new urgent request (active purchasers), urgent accepted / completed / cancelled (the other party), chat messages (the other side; skipped while they have that chat open over the WebSocket), account approved or declined (pharmacy, purchaser, stockist, staff), announcements (target roles).
 - **Payload:** `data` is `{type: "demand"|"urgent"|"announcement"|"payment"|"account", id?}`; the app maps it to a screen in `routeForNotification.ts`. Chat pushes show the first 90 characters of the message on the lock screen.
 - **Dead tokens:** accepted tickets are remembered (`PushTicket`, 2-day TTL); every 30 minutes the server asks Expo for the receipts and deletes the tokens of uninstalled apps (`DeviceNotRegistered` is reported mostly in receipts, not tickets).
-- **Not built:** subscription-expiry reminders (needs a scheduler).
+- **Subscription reminders:** `services/subscriptionReminder.ts` sends push + email when a paid subscription has 7, 3 or 1 days left and when it has ended (the 3-day nudge is push only, unless the 7-day one never went out). Trials, accounts not in `active` status and auto-renewing store plans are skipped. Each tier goes out once per subscription period (a renewal changes the end date and starts over), and the marker is claimed with one conditional update before sending, so overlapping runs cannot double-notify.
 
 ## Compression and HTTP caching
 
@@ -67,6 +67,17 @@ The app prefetches what the user is likely to open next: the Urgent tab's first 
 ## Server-side cache (Redis, optional)
 
 `REDIS_URL` turns on a shared JSON cache (`services/cache.ts`, ioredis); without it the same calls use a bounded in-memory map (500 entries, per process). MongoDB is always the source of truth, and Redis being down, slow or unconfigured is only a cache miss: commands fail at once (no offline queue, 500 ms timeout) and never fail a request. Cached: medicine list (60 s), company list (120 s), the public stockist list (60 s; admin views are never cached), the admin dashboard (15 s) and the demand-distribution catalogue (60 s). Keys contain every input that changes the answer, including whether the caller is an admin. Writes bust the matching prefix (SCAN, never KEYS). Not cached: ads (their media URLs are signed for 5 minutes) and announcements (per-user read state). Tests run with the cache off unless `CACHE_IN_TEST` is set.
+
+## Scheduled jobs
+
+Two Render cron services (`render.yaml`) run `node apps/api/dist/scripts/cron.js <task>`, which connects to MongoDB, runs the task and exits (locally: `npm run cron -- <task>`):
+
+| Task | When | What |
+|---|---|---|
+| `remind-subscriptions` | 09:00 IST daily | expiry reminders (see Push notifications) |
+| `cleanup` | 03:00 IST daily | deletes expired refresh tokens, push tickets older than 48 h and expired rate-limit rows (MongoDB's TTL indexes already do this, a little later; the job makes it explicit) |
+
+Jobs set `MEDITRAP_JOB=1`, which skips the web service's production checklist (Cloudinary, RevenueCat, ... are not needed); they still need `MONGO_URI`, and the reminder job needs the SMTP and Expo variables.
 
 ## Uploads
 
